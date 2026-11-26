@@ -1,0 +1,16 @@
+{
+  "name": "voice-agent-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Voice Agent Web UI — Nemotron Mini + LiteRT",
+  "type": "module",
+  "scripts": {
+    "scan": "node scan-models.js",
+    "dev": "node scan-models.js && vite",
+    "build": "node scan-models.js && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^6.3.0"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "description": "Single-turn intent eval set. expect_task is the ground truth for is_task. Run with: python -m brain.test_brain --ollama",
+  "cases": [
+    {"text": "hey how's it going", "expect_task": false},
+    {"text": "good morning", "expect_task": false},
+    {"text": "what can you do", "expect_task": false},
+    {"text": "tell me a joke", "expect_task": false},
+    {"text": "what's the capital of France", "expect_task": false},
+    {"text": "thanks that's all", "expect_task": false},
+    {"text": "read these invoices and pull out vendor names and amounts", "expect_task": true},
+    {"text": "extract all the dates from this contract", "expect_task": true},
+    {"text": "summarise the maintenance report I uploaded", "expect_task": true},
+    {"text": "what's in this warehouse footage from last night", "expect_task": true},
+    {"text": "find every person who enters the restricted zone in the video", "expect_task": true},
+    {"text": "is there anything unusual in this recording", "expect_task": true},
+    {"text": "what's that sound in the audio clip", "expect_task": true},
+    {"text": "forecast next quarter from this sales csv", "expect_task": true},
+    {"text": "show me the trend in the sensor data", "expect_task": true},
+    {"text": "flag any anomalies in the temperature log", "expect_task": true},
+    {"text": "compare these two reports and tell me what changed", "expect_task": true},
+    {"text": "can you check this", "expect_task": true},
+    {"text": "have a look at this for me", "expect_task": true},
+    {"text": "I have camera footage and maintenance pdfs, anything need attention", "expect_task": true}
+  ]
+}

@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+
+<script src="config.js"></script><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Globe + Weather Demo</title>
+<script>
+  window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/';
+</script>
+<link href="https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/Cesium.js"></script>
+<script src="change-tool.js"></script>
+<script src="assistant-widget.js"></script>
+<style>
+  :root { --green: #76b900; --bg: #0d0f0d; --panel: rgba(16,20,16,0.82); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: #eee;
+    font-family: system-ui, sans-serif; }
+  #globe { position: fixed; inset: 0; }
+  .cesium-viewer-bottom { display: none; }
+  #bar { position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
+    z-index: 10; width: min(680px, calc(100% - 32px));
+    background: var(--panel); backdrop-filter: blur(8px);
+    border: 1px solid rgba(118,185,0,0.35); border-radius: 14px; padding: 14px 16px; }
+  #bar h1 { font-size: 14px; margin: 0 0 10px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--green); }
+  .row { display: flex; gap: 8px; }
+  #q { flex: 1; padding: 10px 12px; border-radius: 9px; border: 1px solid #2a2f2a;
+    background: #0a0c0a; color: #fff; font-size: 15px; outline: none; }
+  #q:focus { border-color: var(--green); }
+  #go { padding: 10px 18px; border: none; border-radius: 9px; cursor: pointer;
+    background: var(--green); color: #0a0c0a; font-weight: 700; font-size: 15px; }
+  #go:disabled { opacity: 0.5; cursor: default; }
+  #chips { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 6px 11px; border-radius: 20px; cursor: pointer; font-size: 13px;
+    background: #141814; border: 1px solid #2a2f2a; color: #cfe8b0; }
+  .chip:hover { border-color: var(--green); }
+  #status { margin-top: 9px; font-size: 12px; color: #8aa06a; min-height: 15px; }
+  /* weather card */
+  #wx { position: fixed; top: 16px; right: 16px; z-index: 10; width: 240px;
+    background: var(--panel); backdrop-filter: blur(8px);
+    border: 1px solid rgba(118,185,0,0.35); border-radius: 14px; padding: 16px;
+    display: none; }
+  #wx.show { display: block; }
+  #wxPlace { font-size: 13px; color: #cfe8b0; margin-bottom: 8px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #wxTemp { font-size: 40px; font-weight: 700; line-height: 1; }
+  #wxCond { font-size: 14px; color: var(--green); margin-top: 4px; }
+  .wxrow { display: flex; justify-content: space-between; font-size: 12px;
+    color: #9ab07a; margin-top: 10px; }
+  #placecard { position: fixed; left: 16px; bottom: 16px; width: 240px;
+    background: var(--panel); border: 1px solid rgba(118,185,0,0.4);
+    border-radius: 12px; overflow: hidden; display: none; z-index: 10;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.5); }
+  #placecard.show { display: block; }
+  #photo { width: 100%; max-height: 150px; object-fit: cover; display: block; }
+  #caption { padding: 9px 11px; font-size: 12px; line-height: 1.4; color: #cfe8b0;
+    max-height: 90px; overflow: auto; }
+</style>
+</head>
+<body>
+<style>
+.toolnav{position:fixed;top:10px;left:10px;z-index:60;display:flex;gap:4px;background:rgba(10,14,10,.92);border:1px solid #2a3024;border-radius:22px;padding:4px;}
+.toolnav a{font-size:12px;color:#9ab07a;text-decoration:none;padding:6px 11px;border-radius:18px;}
+.toolnav a:hover{color:#fff;} .toolnav a.active{background:#76b900;color:#0a0c08;font-weight:700;}
+</style>
+<nav class="toolnav"><a href="/">Assistant</a><a href="demo-globe.html" class="active">Globe</a><a href="hazards-dashboard.html">Hazards</a><a href="farming-advisory.html">Farming</a><a href="dam-analysis.html">Dams</a><a href="crop-explorer.html">Crops</a><a href="land-scan.html">Detect</a><a href="city-reach.html">Discover</a><a href="climate.html">Climate</a><a href="about.html">About</a></nav>
+
+<div id="globe"></div>
+
+<div id="bar">
+  <h1>Ask for a place</h1>
+  <div class="row">
+    <input id="q" placeholder="e.g. Meenakshi Amman Temple, Madurai" autocomplete="off" />
+    <button id="go">Fly</button>
+  </div>
+  <div id="chips">
+    <span class="chip">Meenakshi Amman Temple, Madurai</span>
+    <span class="chip">Mount Fuji, Japan</span>
+    <span class="chip">Eiffel Tower, Paris</span>
+    <span class="chip">Marina Bay Sands, Singapore</span>
+    <span class="chip">Reykjavik, Iceland</span>
+  </div>
+  <div id="status"></div>
+</div>
+
+<div id="wx">
+  <div id="wxPlace"></div>
+  <div id="wxTemp">--</div>
+  <div id="wxCond"></div>
+  <div class="wxrow"><span>Humidity</span><span id="wxHum">--</span></div>
+  <div class="wxrow"><span>Wind</span><span id="wxWind">--</span></div>
+</div>
+
+<div id="placecard"><img id="photo" alt="" /><div id="caption"></div></div>
+
+<script>
+  // Optional: paste a Google Maps key for Photorealistic 3D cities (realistic flythrough).
+  const GOOGLE_KEY = null;
+
+  const C = window.Cesium;
+  const $ = (id) => document.getElementById(id);
+  const status = (m) => { $('status').textContent = m || ''; };
+
+  const WMO = {0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',
+    48:'Rime fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',61:'Light rain',
+    63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',
+    73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Light showers',81:'Showers',
+    82:'Violent showers',85:'Snow showers',86:'Snow showers',95:'Thunderstorm',
+    96:'Thunderstorm, hail',99:'Thunderstorm, hail'};
+
+  const baseLayer = new C.ImageryLayer(new C.UrlTemplateImageryProvider({
+    url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    maximumLevel: 19, credit: 'Imagery (c) Esri',
+  }));
+
+  const viewer = new C.Viewer('globe', {
+    baseLayer, baseLayerPicker: false, geocoder: false, timeline: false,
+    animation: false, homeButton: false, sceneModePicker: false,
+    navigationHelpButton: false, fullscreenButton: false, infoBox: false,
+    selectionIndicator: false,
+  });
+  viewer.scene.globe.enableLighting = false;
+
+  let photoreal = false;
+  (async () => {
+    if (GOOGLE_KEY) {
+      try {
+        C.GoogleMaps.defaultApiKey = GOOGLE_KEY;
+        viewer.scene.primitives.add(await C.createGooglePhotorealistic3DTileset());
+        photoreal = true;
+      } catch (e) { console.warn('3D tiles off:', e.message); }
+    }
+  })();
+
+  let marker = null;
+
+  const geoCache = new Map();
+
+  async function fetchJson(url, tries) {
+    tries = tries || 2;
+    for (let i = 0; i < tries; i++) {
+      try { const r = await fetch(url, { headers: { Accept: 'application/json' } });
+        if (r.ok) return await r.json(); } catch (e) {}
+      await new Promise(res => setTimeout(res, 400));
+    }
+    return null;
+  }
+
+  async function geocode(q) {
+    const key = q.toLowerCase().trim();
+    if (geoCache.has(key)) return geoCache.get(key);
+    let out = null;
+    const d = await fetchJson('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q));
+    if (Array.isArray(d) && d.length) {
+      out = { lat: parseFloat(d[0].lat), lon: parseFloat(d[0].lon),
+              label: d[0].display_name, bbox: d[0].boundingbox };
+    } else {
+      const p = await fetchJson('https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=1');
+      const f = p && p.features && p.features[0];
+      if (f && f.geometry) {
+        const pr = f.properties || {};
+        out = { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0],
+                label: [pr.name, pr.city, pr.country].filter(Boolean).join(', ') || q,
+                bbox: pr.extent ? [pr.extent[3], pr.extent[1], pr.extent[0], pr.extent[2]] : null };
+      }
+    }
+    if (out) geoCache.set(key, out);
+    return out;
+  }
+
+  function heightFromBbox(bbox, lat) {
+    if (!bbox) return photoreal ? 600 : 2000;
+    const s = parseFloat(bbox[0]), n = parseFloat(bbox[1]),
+          w = parseFloat(bbox[2]), e = parseFloat(bbox[3]);
+    const latM = Math.abs(n - s) * 111000;
+    const lonM = Math.abs(e - w) * 111000 * Math.cos(lat * Math.PI / 180);
+    const span = Math.max(latM, lonM, 200);
+    let h = span * (photoreal ? 1.0 : 0.85);
+    if (span < 55000) h = Math.min(h, photoreal ? 2500 : 14000);
+    return Math.min(Math.max(h, photoreal ? 300 : 450), 6000000);
+  }
+
+  async function getWeather(lat, lon) {
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat +
+      '&longitude=' + lon +
+      '&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code';
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const c = (await res.json()).current || {};
+    return { temp: c.temperature_2m, hum: c.relative_humidity_2m,
+      wind: c.wind_speed_10m, text: WMO[c.weather_code] || 'Unknown' };
+  }
+
+  async function getInfo(name) {
+    const q = (name || '').split(',')[0].trim();
+    const d = await fetchJson('https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=' +
+      encodeURIComponent(q) + '&gsrlimit=1&prop=pageimages|extracts&piprop=thumbnail&pithumbsize=480&exintro&explaintext&exsentences=2&format=json&origin=*');
+    const pages = d && d.query && d.query.pages;
+    if (!pages) return { photo: null, extract: '' };
+    for (const k in pages) { const p = pages[k];
+      return { photo: (p.thumbnail && p.thumbnail.source) || null, extract: (p.extract || '').trim() }; }
+    return { photo: null, extract: '' };
+  }
+
+  function showWeather(place, w) {
+    $('wxPlace').textContent = place.split(',')[0];
+    $('wxTemp').textContent = (w.temp != null ? Math.round(w.temp) : '--') + '°C';
+    $('wxCond').textContent = w.text;
+    $('wxHum').textContent = (w.hum != null ? w.hum + '%' : '--');
+    $('wxWind').textContent = (w.wind != null ? Math.round(w.wind) + ' km/h' : '--');
+    $('wx').classList.add('show');
+  }
+
+  function flyTo(lat, lon, label, bbox) {
+    const height = heightFromBbox(bbox, lat);
+    viewer.camera.flyTo({
+      destination: C.Cartesian3.fromDegrees(lon, lat, height),
+      orientation: { heading: 0, pitch: C.Math.toRadians(photoreal ? -30 : -50), roll: 0 },
+      duration: 3,
+    });
+    if (marker) viewer.entities.remove(marker);
+    marker = viewer.entities.add({
+      position: C.Cartesian3.fromDegrees(lon, lat, 0),
+      point: { pixelSize: 12, color: C.Color.fromCssColorString('#76b900'),
+        outlineColor: C.Color.WHITE, outlineWidth: 2,
+        heightReference: C.HeightReference.CLAMP_TO_GROUND },
+      label: { text: (label || '').split(',')[0], font: '14px sans-serif',
+        fillColor: C.Color.WHITE, showBackground: true,
+        pixelOffset: new C.Cartesian2(0, -24),
+        heightReference: C.HeightReference.CLAMP_TO_GROUND },
+    });
+  }
+
+  async function go(q) {
+    if (!q || !q.trim()) return;
+    status('Finding ' + q + ' ...');
+    $('go').disabled = true;
+    $('wx').classList.remove('show');
+    try {
+      const loc = await geocode(q.trim());
+      if (!loc) { status('Could not find that place.'); return; }
+      flyTo(loc.lat, loc.lon, loc.label, loc.bbox);
+      status('Showing ' + loc.label);
+      const w = await getWeather(loc.lat, loc.lon);
+      if (w) showWeather(loc.label, w);
+      const info = await getInfo(loc.label);
+      const card = document.getElementById('placecard');
+      const img = document.getElementById('photo');
+      const cap = document.getElementById('caption');
+      if (info.photo) { img.src = info.photo; img.style.display = 'block'; } else img.style.display = 'none';
+      cap.textContent = info.extract || '';
+      if (info.photo || info.extract) card.classList.add('show'); else card.classList.remove('show');
+    } catch (e) {
+      status('Lookup failed: ' + e.message);
+    } finally {
+      $('go').disabled = false;
+    }
+  }
+
+  $('go').onclick = () => go($('q').value);
+  $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') go($('q').value); });
+  document.querySelectorAll('.chip').forEach((c) => {
+    c.onclick = () => { $('q').value = c.textContent; go(c.textContent); };
+  });
+  AtlasAssistant.init({ Cesium: window.Cesium, viewer, side: 'right', realistic: true,
+    onRealistic: (on) => { photoreal = on; } });
+</script>
+</body>
+</html>

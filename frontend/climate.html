@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="config.js"></script>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Atlas - Climate Lens</title>
+<script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/';</script>
+<link href="https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/Cesium.js"></script>
+<style>
+  :root{
+    --bg:#0c0f14; --ink:#eef3f8; --muted:#8696a6; --line:#222a33;
+    --glass:rgba(14,18,24,.82); --glass-line:rgba(255,255,255,.08);
+    --go:#7bdcc0;
+  }
+  *{box-sizing:border-box;margin:0;}
+  html,body{height:100%;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);overflow:hidden;}
+  #map{position:absolute;inset:0;}
+  .cesium-viewer-bottom{display:none;}
+
+  .bar{position:fixed;top:0;left:0;right:0;height:52px;z-index:40;display:flex;align-items:center;
+       gap:14px;padding:0 16px;background:linear-gradient(180deg,rgba(8,10,14,.92),rgba(8,10,14,0));}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:15px;letter-spacing:.2px;}
+  .brand .dot{width:22px;height:22px;border-radius:6px;background:conic-gradient(from 210deg,#7bdcc0,#4a90d9,#c9a84a,#d97a35,#b5362f,#7bdcc0);}
+  .nav{display:flex;gap:2px;margin-left:4px;}
+  .nav a{font-size:12.5px;color:#90a4b6;text-decoration:none;padding:6px 9px;border-radius:7px;}
+  .nav a:hover{color:#fff;background:rgba(255,255,255,.06);}
+  .nav a.active{color:#0c0f14;background:var(--go);font-weight:700;}
+  .spacer{flex:1;}
+  .search{display:flex;gap:6px;}
+  .search input{width:200px;border:1px solid var(--glass-line);background:rgba(10,13,18,.9);color:#fff;
+    border-radius:9px;padding:8px 12px;font-size:13px;outline:none;}
+  .search input:focus{border-color:var(--go);}
+  .search button{border:0;background:var(--go);color:#07130f;font-weight:800;border-radius:9px;padding:8px 15px;font-size:13px;cursor:pointer;}
+  .shape,.extent{display:flex;gap:2px;background:rgba(10,13,18,.9);border:1px solid var(--glass-line);border-radius:9px;padding:3px;}
+  .shape button,.extent button{border:0;background:transparent;color:#aebccb;font-size:12px;font-weight:600;padding:6px 10px;border-radius:7px;cursor:pointer;white-space:nowrap;}
+  .shape button.on,.extent button.on{background:var(--go);color:#07130f;}
+  .help-btn{border:1px solid var(--glass-line);background:rgba(10,13,18,.9);color:#aebccb;width:30px;height:30px;
+    border-radius:50%;font-size:14px;font-weight:700;cursor:pointer;}
+  .help-btn:hover{color:#fff;border-color:var(--go);}
+  .help-overlay{position:fixed;inset:0;z-index:70;background:rgba(4,6,9,.55);backdrop-filter:blur(2px);display:none;}
+  .help-panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:71;width:min(620px,92vw);
+    max-height:84vh;overflow-y:auto;background:#10141b;border:1px solid var(--glass-line);border-radius:16px;
+    padding:22px 24px;box-shadow:0 20px 60px rgba(0,0,0,.6);display:none;}
+  .help-panel h2{font-size:17px;margin-bottom:4px;}
+  .help-panel .lead{font-size:12.5px;color:var(--muted);margin-bottom:16px;}
+  .help-panel h3{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--go);margin:16px 0 8px;}
+  .help-panel .row{display:flex;gap:10px;font-size:13px;line-height:1.5;margin:7px 0;}
+  .help-panel .row b{min-width:118px;color:#eef3f8;flex-shrink:0;}
+  .help-panel .row span{color:#c3d0dc;}
+  .help-panel .hx{position:absolute;top:16px;right:18px;cursor:pointer;color:var(--muted);font-size:20px;}
+  .help-panel code{background:rgba(255,255,255,.07);padding:1px 5px;border-radius:4px;font-size:11.5px;color:#cfe8d6;}
+  .help-panel .note{font-size:11.5px;color:#7d8c9b;margin-top:14px;border-top:1px solid var(--glass-line);padding-top:12px;}
+
+  .seg{position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:35;display:flex;gap:3px;
+    background:var(--glass);border:1px solid var(--glass-line);border-radius:12px;padding:4px;backdrop-filter:blur(10px);}
+  .seg button{border:0;background:transparent;color:#aebccb;font-size:12.5px;font-weight:600;
+    padding:7px 13px;border-radius:9px;cursor:pointer;white-space:nowrap;}
+  .seg button:hover{color:#fff;} .seg button.on{color:#0c0f14;}
+  .seg button.on[data-k=score]{background:#d97a35;} .seg button.on[data-k=heat]{background:#e8704a;}
+  .seg button.on[data-k=impervious]{background:#b58be0;} .seg button.on[data-k=tree]{background:#6fc47a;}
+  .seg button.on[data-k=population]{background:#5aa7e0;}
+
+  .headline{position:fixed;top:60px;right:14px;z-index:35;min-width:190px;background:var(--glass);
+    border:1px solid var(--glass-line);border-radius:14px;padding:13px 15px;backdrop-filter:blur(10px);}
+  .headline .place{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;}
+  .headline .lvl{font-size:11px;color:var(--go);text-transform:uppercase;letter-spacing:.5px;margin-top:2px;}
+  .headline .big{font-size:30px;font-weight:800;margin-top:6px;line-height:1;}
+  .headline .big small{font-size:14px;color:var(--muted);font-weight:600;}
+  .headline .sub{font-size:11.5px;color:var(--muted);margin-top:5px;}
+  .flag{display:inline-block;font-size:10px;padding:2px 6px;border-radius:5px;margin-top:8px;}
+  .flag.est{background:rgba(217,122,53,.18);color:#f0b47a;border:1px solid rgba(217,122,53,.3);}
+  .flag.meas{background:rgba(123,220,192,.16);color:#9fe6d2;border:1px solid rgba(123,220,192,.3);}
+
+  .ramp{position:fixed;top:106px;left:50%;transform:translateX(-50%);z-index:34;display:flex;align-items:center;gap:8px;
+    background:var(--glass);border:1px solid var(--glass-line);border-radius:10px;padding:6px 11px;backdrop-filter:blur(10px);font-size:11px;color:var(--muted);}
+  .ramp .grad{width:150px;height:8px;border-radius:5px;}
+
+  .ribbon{position:fixed;left:14px;right:14px;bottom:14px;z-index:35;display:flex;gap:10px;align-items:stretch;}
+  .card{background:var(--glass);border:1px solid var(--glass-line);border-radius:14px;padding:11px 14px;backdrop-filter:blur(10px);}
+  .dist{flex:1.4;min-width:0;}
+  .dist .t{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;}
+  .distbar{display:flex;height:16px;border-radius:7px;overflow:hidden;border:1px solid var(--glass-line);}
+  .distbar span{height:100%;}
+  .distlabs{display:flex;gap:14px;margin-top:8px;flex-wrap:wrap;}
+  .distlabs b{font-size:11.5px;font-weight:700;} .distlabs i{font-style:normal;color:var(--muted);font-size:11px;}
+  .kpis{flex:2;display:flex;gap:10px;}
+  .kpi{flex:1;background:rgba(255,255,255,.03);border-radius:10px;padding:9px 11px;}
+  .kpi .n{font-size:19px;font-weight:800;} .kpi .l{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-top:2px;}
+
+  .readout{position:absolute;z-index:45;width:234px;background:var(--glass);border:1px solid var(--glass-line);
+    border-radius:14px;padding:13px 15px;backdrop-filter:blur(12px);box-shadow:0 10px 34px rgba(0,0,0,.5);display:none;}
+  .readout .rid{font-size:10.5px;color:var(--muted);letter-spacing:.5px;}
+  .readout .rscore{display:flex;align-items:baseline;gap:7px;margin:3px 0 2px;}
+  .readout .rscore b{font-size:27px;font-weight:800;} .readout .rscore em{font-style:normal;font-size:12px;color:var(--muted);}
+  .readout .rtier{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:9px;}
+  .drv{margin:7px 0;}
+  .drv .dl{display:flex;justify-content:space-between;font-size:11px;color:#c3d0dc;margin-bottom:3px;}
+  .drv .dt{height:6px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;}
+  .drv .df{height:100%;border-radius:4px;background:linear-gradient(90deg,#4a90d9,#d97a35);}
+  .readout .rx{position:absolute;top:8px;right:11px;cursor:pointer;color:var(--muted);font-size:15px;}
+  .readout .rstats{border-top:1px solid var(--glass-line);margin-top:9px;padding-top:8px;font-size:11px;color:var(--muted);line-height:1.7;}
+  .readout .rstats span{color:#dfe8f0;font-weight:600;}
+  .readout .rtip{margin-top:8px;font-size:10.5px;color:#7d8c9b;}
+
+  .toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:50;background:var(--glass);
+    border:1px solid var(--glass-line);border-radius:12px;padding:14px 20px;font-size:13px;display:none;backdrop-filter:blur(10px);}
+  .mono{font-variant-numeric:tabular-nums;}
+  @media(max-width:760px){
+    .headline{top:auto;bottom:150px;} .ribbon{flex-direction:column;} .kpis{flex-wrap:wrap;}
+    .seg{top:54px;max-width:94vw;overflow-x:auto;} .search input{width:130px;}
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="bar">
+  <div class="brand"><span class="dot"></span>Climate Lens</div>
+  <nav class="nav">
+    <a href="index.html">Assistant</a>
+    <a href="demo-globe.html">Globe</a>
+    <a href="land-scan.html">Detect</a>
+    <a href="city-reach.html">Discover</a>
+    <a href="climate.html" class="active">Climate</a>
+    <a href="about.html">About</a>
+  </nav>
+  <div class="spacer"></div>
+  <form class="search" id="searchForm">
+    <input id="place" placeholder="State, district, city or locality" value="Madurai" />
+    <button type="submit">Show</button>
+  </form>
+  <div class="shape" id="shape">
+    <button data-s="square" class="on">&#9633; Square</button>
+    <button data-s="circle">&#9711; Circle</button>
+  </div>
+  <div class="extent" id="extent" title="How much area to cover">
+    <button data-e="5">5 km</button>
+    <button data-e="10" class="on">10 km</button>
+    <button data-e="full">Full area</button>
+  </div>
+  <button class="help-btn" id="helpBtn" title="What do these mean?">?</button>
+</div>
+
+<div class="seg" id="seg">
+  <button data-k="score" class="on" title="Overall climate-action priority (0-100): a weighted blend of heat, sealing, greenery and people">Priority</button>
+  <button data-k="heat" title="How hot the ground surface runs (Landsat surface temperature, or estimated)">Heat</button>
+  <button data-k="impervious" title="Share of paved / built-up ground (ESA WorldCover)">Sealed</button>
+  <button data-k="tree" title="Tree-canopy cover: greener is cooler and healthier (ESA WorldCover)">Green</button>
+  <button data-k="population" title="How many people are in each patch (estimated from built-up density)">People</button>
+</div>
+
+<div class="ramp" id="ramp"><span id="rampLo">low</span><div class="grad" id="rampGrad"></div><span id="rampHi">high</span></div>
+
+<div class="headline" id="headline" style="display:none">
+  <div class="place" id="hPlace">—</div>
+  <div class="lvl" id="hLvl"></div>
+  <div class="big"><span id="hScore">—</span><small>/100 avg</small></div>
+  <div class="sub" id="hSub"></div>
+  <div class="sub" id="hFull" style="margin-top:3px;color:#7d8c9b;"></div>
+  <div id="hFlag"></div>
+  <div class="sub" id="hSource" style="margin-top:7px;font-size:10.5px;border-top:1px solid var(--glass-line);padding-top:7px;"></div>
+</div>
+
+<div class="ribbon" id="ribbon" style="display:none">
+  <div class="card dist">
+    <div class="t">Priority spread across the area</div>
+    <div class="distbar" id="distbar"></div>
+    <div class="distlabs" id="distlabs"></div>
+  </div>
+  <div class="card kpis" id="kpis"></div>
+</div>
+
+<div class="readout" id="readout">
+  <span class="rx" id="rx">&times;</span>
+  <div class="rplace" id="rPlace" style="font-size:13px;font-weight:700;color:#eef3f8;margin-bottom:1px;">Locating…</div>
+  <div class="rid" id="rId" style="font-size:10px;color:var(--muted);">—</div>
+  <div class="rscore"><b id="rScore">—</b><em>/100</em></div>
+  <div class="rtier" id="rTier"></div>
+  <div id="rDrivers"></div>
+  <div class="rstats" id="rStats"></div>
+  <div class="rtip">This patch is highlighted on the map. Close to clear it.</div>
+</div>
+
+<div class="help-overlay" id="helpOverlay"></div>
+<div class="help-panel" id="helpPanel">
+  <span class="hx" id="helpX">&times;</span>
+  <h2>What the Climate Lens shows</h2>
+  <div class="lead">Every patch of the area is scored for climate-action priority from free satellite data. Here is what each number means, how it is worked out, and where it comes from.</div>
+
+  <h3>The top layers (what the colour shows)</h3>
+  <div class="row"><b>Priority</b><span>The overall score, 0-100. A weighted blend of the five drivers below. Higher = this patch needs cooling, greening or protection sooner.</span></div>
+  <div class="row"><b>Heat</b><span>How hot the ground surface runs. Redder patches are hotter.</span></div>
+  <div class="row"><b>Sealed</b><span>How much of the ground is paved or built: roads, roofs, concrete. More sealed means hotter and less rain soaks in.</span></div>
+  <div class="row"><b>Green</b><span>How much tree canopy there is. Greener patches are cooler and healthier.</span></div>
+  <div class="row"><b>People</b><span>How many people are in the patch (estimated). More people exposed raises the concern.</span></div>
+
+  <h3>The five drivers (in a patch readout)</h3>
+  <div class="row"><b>Heat exposure</b><span>Surface temperature, scored 0-100 across the whole area.</span></div>
+  <div class="row"><b>Impervious surface</b><span>Share of sealed / paved ground.</span></div>
+  <div class="row"><b>Vegetation deficit</b><span>How little greenery there is (the opposite of Green).</span></div>
+  <div class="row"><b>Population exposure</b><span>How many people are there.</span></div>
+  <div class="row"><b>Social vulnerability</b><span>A simple mix of crowding and lack of greenery.</span></div>
+  <div class="row"><b>Priority score</b><span>= Heat <code>25%</code> + Vegetation deficit <code>25%</code> + Impervious <code>20%</code> + Population <code>20%</code> + Social <code>10%</code>.</span></div>
+
+  <h3>The area numbers (bottom strip)</h3>
+  <div class="row"><b>Mean surface temp</b><span>Average land-surface temperature across all patches. From Landsat satellite thermal where a clear scene exists, otherwise estimated from how built-up and bare the area is. The <code>heat: estimated</code> tag tells you which.</span></div>
+  <div class="row"><b>Tree cover</b><span>Share of the area that is tree canopy. Measured from ESA WorldCover satellite land cover.</span></div>
+  <div class="row"><b>Sealed ground</b><span>Share that is built-up or paved. Measured from ESA WorldCover.</span></div>
+  <div class="row"><b>People (est.)</b><span>Estimated population: built-up share of each patch x a people-per-km2 factor x the patch area, summed. An estimate, not a census count.</span></div>
+
+  <h3>Where the data comes from</h3>
+  <div class="row"><b>Land cover</b><span>ESA WorldCover 10 m, 2021 (CC BY 4.0) &mdash; measured. Gives tree cover, sealed ground and greenery.</span></div>
+  <div class="row"><b>Surface heat</b><span>Landsat Collection 2 Level-2 thermal (USGS, free and open). A transparent estimate is used when no clear scene is available.</span></div>
+  <div class="row"><b>Population</b><span>Estimated from built-up density. A free census grid (WorldPop / GHSL) can be wired in later for a measured value.</span></div>
+  <div class="row"><b>Place &amp; patch names</b><span>Nominatim (OpenStreetMap), for the area extent and each patch's locality name.</span></div>
+
+  <h3>How the heat number is measured (Landsat LST)</h3>
+  <div class="lead" style="margin-bottom:10px;">Land-surface temperature (LST) is the standard measure in urban heat-island studies. From Landsat 8/9, the usual single-channel workflow is:</div>
+  <div class="row"><b>Step 1</b><span>Convert thermal Band 10 to top-of-atmosphere radiance, using the scaling factors in the scene metadata.</span></div>
+  <div class="row"><b>Step 2</b><span>Convert radiance to brightness temperature with the K1 and K2 constants (result in Kelvin).</span></div>
+  <div class="row"><b>Step 3</b><span>Estimate surface emissivity from NDVI (how much vegetation is present).</span></div>
+  <div class="row"><b>Step 4</b><span>Correct brightness temperature for emissivity, then convert Kelvin to &deg;C.</span></div>
+  <div class="row"><b>What Atlas does</b><span>Atlas runs this full workflow on raw Landsat Collection 2 Level-1 bands (Band 10, red, NIR) from Microsoft Planetary Computer when a clear scene exists (shown as <code>heat: computed</code>). If Level-1 is not reachable, it uses the Level-2 surface-temperature product as a shortcut (<code>ST_B10</code> &times; <code>0.00341802</code> + <code>149.0</code>, then &minus;<code>273.15</code>; shown as <code>measured</code>), and otherwise a transparent estimate (<code>estimated</code>).</span></div>
+  <div class="row"><b>Read it right</b><span>Compare clear-sky scenes from the same season. LST is the temperature of the surface, not the air. Landsat thermal is collected at 100 m and delivered at 30 m, so do not read street-level detail into it. The single-channel method skips atmospheric correction, so it is faithful to the classic workflow, not necessarily more accurate than Level-2.</span></div>
+
+  <div class="note">All sources are free and keyless. No paid data is used. Measured values come straight from satellite land cover; heat and population are marked when estimated, so nothing is hidden.</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const base = (location.port === '5173' || location.port === '5174' || location.port === '8000') ? '' : 'http://localhost:8000';
+const C = window.Cesium;
+
+const RAMPS = {
+  score:      ['#2a3566','#3f7a8c','#c9a84a','#d97a35','#b5362f'],
+  heat:       ['#2c3e78','#4aa0c8','#f2e06a','#ef8a4a','#c0392b'],
+  impervious: ['#efe9f7','#c9b0e6','#a673d6','#7d43b5','#4a1d78'],
+  tree:       ['#20331f','#3f6b3a','#6fc47a','#aee0a6','#e6f6d9'],
+  population: ['#0c2030','#164a66','#2f86b0','#73c0e0','#d4eefb'],
+};
+const METRIC = {
+  score:      c => c.score, heat: c => c.drivers.heat,
+  impervious: c => c.stats.impervious, tree: c => c.stats.tree, population: c => c.drivers.population,
+};
+const DRV_LABELS = { heat:'Heat exposure', impervious:'Impervious surface',
+  veg_deficit:'Vegetation deficit', population:'Population exposure', social:'Social vulnerability' };
+
+let data = null, metric = 'score', shape = 'square', extentMode = '10';
+const placeCache = {}, entById = {};
+let selectedId = null, highlightEnt = null;
+
+// ---- realistic Cesium map: Esri satellite (keyless) + optional ion terrain/buildings ----
+const baseLayer = new C.ImageryLayer(new C.UrlTemplateImageryProvider({
+  url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  maximumLevel: 19, credit: 'Esri',
+}));
+const viewer = new C.Viewer('map', {
+  baseLayer, baseLayerPicker:false, geocoder:false, timeline:false, animation:false,
+  homeButton:false, sceneModePicker:false, navigationHelpButton:false, fullscreenButton:false,
+  infoBox:false, selectionIndicator:false,
+});
+viewer.scene.globe.enableLighting = false;
+(async () => {
+  const t = window.ATLAS_ION_TOKEN || '';
+  if (!t) return;
+  try {
+    C.Ion.defaultAccessToken = t;
+    viewer.scene.setTerrain(C.Terrain.fromWorldTerrain());
+    viewer.scene.primitives.add(await C.createOsmBuildingsAsync());
+  } catch (e) { console.warn('3D terrain/buildings off:', e.message); }
+})();
+const cellsDS = new C.CustomDataSource('cells');
+viewer.dataSources.add(cellsDS);
+
+function toast(m){ const t=document.getElementById('toast'); t.innerHTML=m; t.style.display='block'; }
+function hideToast(){ document.getElementById('toast').style.display='none'; }
+
+function rampColour(stops, t){
+  t = Math.max(0, Math.min(1, t));
+  const n = stops.length - 1, seg = Math.min(n-1, Math.floor(t*n)), f = t*n - seg;
+  const a = hex(stops[seg]), b = hex(stops[seg+1]);
+  return 'rgb('+Math.round(a[0]+(b[0]-a[0])*f)+','+Math.round(a[1]+(b[1]-a[1])*f)+','+Math.round(a[2]+(b[2]-a[2])*f)+')';
+}
+function hex(h){ return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]; }
+function inset(ring, f){
+  const cx = (ring[0][0]+ring[2][0])/2, cy = (ring[0][1]+ring[2][1])/2;
+  return ring.map(p => [cx+(p[0]-cx)*f, cy+(p[1]-cy)*f]);
+}
+
+function paint(){
+  const stops = RAMPS[metric];
+  const vals = data.cells.map(METRIC[metric]);
+  const lo = Math.min(...vals), hi = Math.max(...vals), span = (hi-lo)||1;
+  cellsDS.entities.removeAll();
+  for(const k in entById) delete entById[k];
+  clearSelection();
+  data.cells.forEach(c=>{
+    const v = METRIC[metric](c);
+    const col = rampColour(stops, (v-lo)/span);
+    const ring = inset(c.ring, 0.9);
+    const flat = []; ring.forEach(p => flat.push(p[0], p[1]));
+    const ent = cellsDS.entities.add({
+      polygon: {
+        hierarchy: C.Cartesian3.fromDegreesArray(flat),
+        material: C.Color.fromCssColorString(col).withAlpha(0.55),
+        classificationType: C.ClassificationType.TERRAIN,
+      },
+    });
+    ent.cellId = c.id; entById[c.id] = ent;
+  });
+  document.getElementById('rampGrad').style.background = 'linear-gradient(90deg, '+RAMPS[metric].join(',')+')';
+  document.getElementById('rampLo').textContent = metric==='tree' ? 'bare' : 'low';
+  document.getElementById('rampHi').textContent = metric==='tree' ? 'green' : 'high';
+}
+
+// Highlight the clicked cell: a glowing border marks exactly which patch, its
+// colour fill is hidden so you see the real ground inside, and the camera frames it.
+function selectCell(c){
+  if(selectedId && entById[selectedId]) entById[selectedId].show = true; // restore previous fill
+  if(entById[c.id]) entById[c.id].show = false;                          // hide this cell's tint
+  selectedId = c.id;
+  const flat = []; c.ring.forEach(p => flat.push(p[0], p[1]));
+  const positions = C.Cartesian3.fromDegreesArray(flat);
+  if(!highlightEnt){
+    highlightEnt = viewer.entities.add({ polyline: {
+      positions, clampToGround: true, width: 7,
+      material: new C.PolylineGlowMaterialProperty({ glowPower: 0.3, color: C.Color.fromCssColorString('#ffe066') }),
+    }});
+  } else {
+    highlightEnt.polyline.positions = positions;
+    highlightEnt.show = true;
+  }
+}
+function clearSelection(){
+  if(selectedId && entById[selectedId]) entById[selectedId].show = true;
+  if(highlightEnt) highlightEnt.show = false;
+  selectedId = null;
+}
+function flyToCell(c){
+  const km = (data.grid && data.grid.cell_km) || 0.8;
+  const h = Math.max(550, km*1000*1.15);   // frame this one patch, mostly top-down for a clear real view
+  viewer.camera.flyTo({
+    destination: C.Cartesian3.fromDegrees(c.center[0], c.center[1], h),
+    orientation: { heading: 0, pitch: C.Math.toRadians(-62), roll: 0 },
+    duration: 1.5,
+  });
+}
+
+async function placeOfCell(c){
+  if(placeCache[c.id]) return placeCache[c.id];
+  try{
+    const [lon,lat] = c.center;
+    const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=16&lat='+lat+'&lon='+lon, { headers:{ 'Accept':'application/json' } });
+    const j = await r.json(); const a = j.address || {};
+    const name = a.neighbourhood || a.suburb || a.quarter || a.village || a.hamlet || a.road || a.town || a.city_district || a.county || '';
+    const where = a.suburb && (a.city||a.town) ? (a.city||a.town) : (a.city||a.town||a.state_district||a.state||'');
+    const label = [name, where && where!==name ? where : ''].filter(Boolean).join(', ')
+                  || (j.display_name||'').split(',').slice(0,2).join(',').trim() || 'Unnamed area';
+    placeCache[c.id] = label; return label;
+  }catch(e){ return 'Area at ' + c.center[1].toFixed(3) + ', ' + c.center[0].toFixed(3); }
+}
+
+function onCell(id, screenPos){
+  const c = data.cells.find(x=>x.id===id); if(!c) return;
+  const placeEl = document.getElementById('rPlace');
+  placeEl.textContent = placeCache[c.id] || 'Locating…';
+  placeOfCell(c).then(lbl => { if(document.getElementById('rId').textContent === c.id) placeEl.textContent = lbl; });
+  document.getElementById('rId').textContent = c.id;
+  document.getElementById('rScore').textContent = c.score;
+  document.getElementById('rScore').style.color = c.colour;
+  const tier = document.getElementById('rTier');
+  tier.textContent = c.tier + ' priority'; tier.style.color = c.colour;
+  document.getElementById('rDrivers').innerHTML = Object.keys(DRV_LABELS).map(k=>{
+    const val = c.drivers[k];
+    return '<div class="drv"><div class="dl"><span>'+DRV_LABELS[k]+'</span><span class="mono">'+val+'</span></div>'+
+      '<div class="dt"><div class="df" style="width:'+val+'%"></div></div></div>';
+  }).join('');
+  const s = c.stats;
+  document.getElementById('rStats').innerHTML =
+    'Surface temp <span>'+s.lst+' C</span> · Sealed <span>'+s.impervious+'%</span> · '+
+    'Tree <span>'+s.tree+'%</span> · Water <span>'+s.water+'%</span> · People <span class="mono">'+s.pop.toLocaleString()+'</span>';
+  // position the panel near the click, kept on screen
+  const W = window.innerWidth, H = window.innerHeight;
+  let x = (screenPos ? screenPos.x : W/2) + 16, y = (screenPos ? screenPos.y : H/2) - 20;
+  if(x + 250 > W) x = (screenPos ? screenPos.x : W/2) - 250;
+  if(y + 300 > H) y = H - 310; if(y < 56) y = 56;
+  const r = document.getElementById('readout');
+  r.style.left = Math.max(10,x)+'px'; r.style.top = y+'px'; r.style.display = 'block';
+  // highlight this patch and frame it so you see its real ground
+  selectCell(c); flyToCell(c);
+}
+document.getElementById('rx').onclick = ()=>{ document.getElementById('readout').style.display='none'; clearSelection(); };
+
+// Cesium click picking
+const handler = new C.ScreenSpaceEventHandler(viewer.scene.canvas);
+handler.setInputAction((click)=>{
+  const picked = viewer.scene.pick(click.position);
+  if(picked && picked.id && picked.id.cellId) onCell(picked.id.cellId, click.position);
+}, C.ScreenSpaceEventType.LEFT_CLICK);
+
+function fillPanels(){
+  const d = data;
+  document.getElementById('headline').style.display='block';
+  document.getElementById('ribbon').style.display='flex';
+  document.getElementById('hPlace').textContent = (d.display_name||d.place||'Area').split(',')[0];
+  const cov = (extentMode === 'full') ? ('full ' + d.level + ' · ~' + Math.round(d.radius_km) + ' km') : (extentMode + ' km radius');
+  document.getElementById('hLvl').textContent = cov + ' · ' + d.count + ' cells · ~' + d.grid.cell_km + ' km each';
+  const avg = Math.round(d.cells.reduce((a,c)=>a+c.score,0)/d.cells.length);
+  document.getElementById('hScore').textContent = avg;
+  document.getElementById('hSub').textContent = d.whole_area.tree+'% tree · '+d.whole_area.impervious+'% sealed · '+d.whole_area.mean_lst+' C mean';
+  document.getElementById('hFull').textContent = d.display_name || '';
+  document.getElementById('hSource').textContent = 'Data: ' + (d.source || 'ESA WorldCover, Landsat, Nominatim');
+  const HEAT_TAG = {
+    computed: '<span class="flag meas">heat: computed (Landsat L1, full workflow)</span>',
+    measured: '<span class="flag meas">heat: measured (Landsat L2)</span>',
+    estimated: '<span class="flag est">heat: estimated</span>',
+  };
+  document.getElementById('hFlag').innerHTML = HEAT_TAG[d.heat_method] || HEAT_TAG.estimated;
+
+  const order = d.legend.map(l=>l.label);
+  const colours = {}; d.legend.forEach(l=>colours[l.label]=l.colour);
+  const total = d.count || 1;
+  document.getElementById('distbar').innerHTML = order.map(lab=>{
+    const n = d.distribution[lab]||0; const pct = n/total*100;
+    return pct>0 ? '<span style="width:'+pct+'%;background:'+colours[lab]+'" title="'+lab+': '+n+'"></span>' : '';
+  }).join('');
+  document.getElementById('distlabs').innerHTML = order.map(lab=>
+    '<span><b style="color:'+colours[lab]+'">'+lab+'</b> <i class="mono">'+(d.distribution[lab]||0)+'</i></span>').join('');
+  const HEAT_SRC = {
+    computed: 'computed from raw Landsat Level-1 bands (full single-channel LST workflow)',
+    measured: 'Landsat Collection 2 Level-2 surface temperature (measured)',
+    estimated: 'estimated from built-up and bare ground',
+  };
+  const heatSrc = HEAT_SRC[d.heat_method] || HEAT_SRC.estimated;
+  const kp = [
+    [d.whole_area.mean_lst + ' C', 'Mean surface temp', 'Average land-surface temperature across all patches. Source: ' + heatSrc + '.'],
+    [d.whole_area.tree + '%', 'Tree cover', 'Share of the area that is tree canopy. Measured from ESA WorldCover 10 m satellite land cover.'],
+    [d.whole_area.impervious + '%', 'Sealed ground', 'Share that is built-up or paved. Measured from ESA WorldCover 10 m satellite land cover.'],
+    [(d.whole_area.population||0).toLocaleString(), 'People (est.)', 'Estimated population: built-up share x people-per-km2 x patch area, summed. An estimate, not a census count.'],
+  ];
+  document.getElementById('kpis').innerHTML = kp.map(k=>
+    '<div class="kpi" title="'+k[2]+'"><div class="n mono">'+k[0]+'</div><div class="l">'+k[1]+'</div></div>').join('');
+}
+
+async function load(place){
+  toast('Reading land cover and heat for <b>'+place+'</b> …');
+  document.getElementById("readout").style.display="none";
+  clearSelection();
+  for(const k in placeCache) delete placeCache[k];
+  try{
+    let url = base + '/api/climate?place=' + encodeURIComponent(place) + '&shape=' + shape;
+    if(extentMode === 'full') url += '&full=1'; else url += '&radius_km=' + extentMode;
+    const r = await fetch(url);
+    const j = await r.json();
+    if(!j.ok){ toast(j.message || 'Could not build the map here.'); return; }
+    data = j; hideToast();
+    paint(); fillPanels();
+    const b = j.bbox; // w,s,e,n
+    viewer.camera.flyTo({ destination: C.Rectangle.fromDegrees(b[0], b[1], b[2], b[3]), duration: 1.0 });
+  }catch(e){ toast('Backend not reachable. Start server.py, then try again.'); }
+}
+
+document.getElementById('seg').addEventListener('click', ev=>{
+  const b = ev.target.closest('button'); if(!b) return;
+  metric = b.dataset.k;
+  document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on', x===b));
+  if(data) paint();
+});
+document.getElementById('searchForm').addEventListener('submit', e=>{
+  e.preventDefault(); const p = document.getElementById('place').value.trim(); if(p) load(p);
+});
+document.getElementById('shape').addEventListener('click', ev=>{
+  const b = ev.target.closest('button'); if(!b) return;
+  shape = b.dataset.s;
+  document.querySelectorAll('#shape button').forEach(x=>x.classList.toggle('on', x===b));
+  const p = document.getElementById('place').value.trim(); if(p) load(p);
+});
+document.getElementById('extent').addEventListener('click', ev=>{
+  const b = ev.target.closest('button'); if(!b) return;
+  extentMode = b.dataset.e;
+  document.querySelectorAll('#extent button').forEach(x=>x.classList.toggle('on', x===b));
+  const p = document.getElementById('place').value.trim(); if(p) load(p);
+});
+
+// help panel
+function openHelp(v){
+  document.getElementById('helpOverlay').style.display = v ? 'block' : 'none';
+  document.getElementById('helpPanel').style.display = v ? 'block' : 'none';
+}
+document.getElementById('helpBtn').onclick = ()=>openHelp(true);
+document.getElementById('helpX').onclick = ()=>openHelp(false);
+document.getElementById('helpOverlay').onclick = ()=>openHelp(false);
+
+load('Madurai');
+</script>
+</body>
+</html>

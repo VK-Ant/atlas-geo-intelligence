@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+
+<script src="config.js"></script><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dam Analysis</title>
+<script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/';</script>
+<link href="https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/Cesium.js"></script>
+<script src="change-tool.js"></script>
+<script src="assistant-widget.js"></script>
+<style>
+  :root { --green:#76b900; --bg:#0a0c0a; --panel:#111511; --line:#232823; --water:#3a9bd9; }
+  * { box-sizing:border-box; margin:0; } html,body { height:100%; font-family:system-ui,sans-serif; background:var(--bg); color:#e7efe7; }
+  .toolnav{position:fixed;top:10px;left:10px;z-index:60;display:flex;gap:4px;background:rgba(10,14,10,.92);border:1px solid #2a3024;border-radius:22px;padding:4px;}
+  .toolnav a{font-size:12px;color:#9ab07a;text-decoration:none;padding:6px 11px;border-radius:18px;}
+  .toolnav a:hover{color:#fff;} .toolnav a.active{background:#76b900;color:#0a0c08;font-weight:700;}
+  .app { display:flex; height:100vh; }
+  #globe { flex:1; position:relative; } .cesium-viewer-bottom { display:none; }
+  .legend { position:absolute; right:12px; bottom:12px; z-index:5; background:rgba(10,14,10,.85);
+    border:1px solid var(--line); border-radius:10px; padding:9px 12px; font-size:12px; color:#9ab07a; }
+  .legend .l1 { display:inline-block; width:14px; height:3px; background:var(--water); vertical-align:middle; margin-right:6px; }
+  .side { width:400px; border-left:1px solid var(--line); display:flex; flex-direction:column; }
+  .head { padding:16px 18px; border-bottom:1px solid var(--line); }
+  .head h1 { font-size:17px; } .head p { font-size:12px; color:#8aa06a; margin-top:4px; }
+  .head input { width:100%; margin-top:10px; padding:9px 11px; border-radius:8px; border:1px solid var(--line);
+    background:#0a0c08; color:#fff; font-size:13px; outline:none; } .head input:focus{ border-color:var(--green); }
+  .list { flex:1; overflow:auto; padding:10px 12px; }
+  .dam { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:11px 12px; margin-bottom:8px; cursor:pointer; }
+  .dam:hover, .dam.on { border-color:var(--green); }
+  .dam .n { font-size:14px; font-weight:700; } .dam .r { font-size:12px; color:var(--water); margin-top:2px; }
+  .dam .s { font-size:11px; color:#8aa06a; margin-top:4px; }
+  .detail { border-top:1px solid var(--line); padding:14px; display:none; max-height:58vh; overflow:auto; }
+  .detail.show { display:block; }
+  .detail h2 { font-size:15px; } .detail .riv { font-size:12px; color:var(--water); margin:2px 0 10px; }
+  .kv { display:flex; justify-content:space-between; font-size:13px; padding:6px 0; border-bottom:1px solid #1b201a; }
+  .kv .k { color:#8aa06a; } .kv .v { font-weight:600; text-align:right; }
+  .states { margin-top:10px; display:flex; flex-wrap:wrap; gap:5px; }
+  .st { font-size:11px; padding:3px 9px; border-radius:20px; background:#1a2616; border:1px solid #2f4a1f; color:#cfe8b0; }
+  .plain { font-size:13px; line-height:1.5; color:#e7efe7; background:rgba(58,155,217,.08); border:1px solid rgba(58,155,217,.3); border-radius:10px; padding:9px 11px; margin-bottom:10px; }
+  .help { margin-top:10px; background:rgba(118,185,0,.06); border:1px solid rgba(118,185,0,.25); border-radius:10px; padding:8px 12px; font-size:12px; color:#b9cda3; }
+  .help summary { cursor:pointer; color:#76b900; font-weight:700; }
+  .help ul { margin:6px 0 2px; padding-left:18px; } .help li { margin:3px 0; line-height:1.45; }
+  .foot { padding:9px 14px; font-size:11px; color:#6f8456; border-top:1px solid var(--line); }
+  .inflow { margin-top:12px; padding-top:10px; border-top:1px dashed #2a3024; }
+  .pill { font-size:10px; font-weight:700; padding:3px 9px; border-radius:20px; color:#0a0c08; }
+  .pill.p4 { background:#e8402f; color:#fff; } .pill.p3 { background:#f08a24; } .pill.p1 { background:#59b359; color:#0a0c08; }
+</style>
+</head>
+<body>
+<nav class="toolnav"><a href="/">Assistant</a><a href="demo-globe.html">Globe</a><a href="hazards-dashboard.html">Hazards</a><a href="farming-advisory.html">Farming</a><a href="dam-analysis.html" class="active">Dams</a><a href="crop-explorer.html">Crops</a><a href="land-scan.html">Detect</a><a href="city-reach.html">Discover</a><a href="climate.html">Climate</a><a href="about.html">About</a></nav>
+<div class="app">
+  <div id="globe">
+    <div class="legend"><span class="l1"></span>Blue line = the river’s water path downstream</div>
+  </div>
+  <div class="side">
+    <div class="head">
+      <h1>Dam Analysis</h1>
+      <p>Major Indian dams, the states they serve, and where the water flows.</p>
+      <input id="box" placeholder="Search a dam, river or state" autocomplete="off" />
+      <details class="help" open><summary>How to read this page</summary><ul>
+        <li>Click a dam. The blue line on the globe shows where its water flows.</li>
+        <li>"States that depend on it" are the states using this water for farms, homes and power.</li>
+        <li>"Inflow" tells you if rain is filling the dam now: low, moderate or high.</li>
+        <li>"Compare the water" measures the lake surface from satellite, 5 years ago against now.</li>
+      </ul></details>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="detail" id="detail"></div>
+    <div class="foot">Capacity and height are published figures. Inflow is a live rainfall signal over the dam. Actual stored level needs a CWC feed (no free live API).</div>
+  </div>
+</div>
+
+<script>
+  const C = window.Cesium;
+  const $ = (id) => document.getElementById(id);
+  const norm = (s) => (s||'').toLowerCase();
+  async function getJson(url){ try{ const r=await fetch(url); if(r.ok) return await r.json(); }catch(e){} return null; }
+
+  // Live inflow signal from rainfall over the dam (Open-Meteo, free, keyless).
+  // This is NOT the stored water level (that needs a CWC feed); it is how much
+  // rain is falling on the dam now, which is what drives the level up.
+  async function inflowSignal(lat, lon){
+    const d = await getJson('https://api.open-meteo.com/v1/forecast?latitude='+lat+
+      '&longitude='+lon+'&daily=precipitation_sum&past_days=7&forecast_days=3&timezone=auto');
+    const arr = d && d.daily && d.daily.precipitation_sum;
+    if(!arr) return null;
+    const last7 = arr.slice(0,7).reduce((a,b)=>a+(b||0),0);
+    const next3 = arr.slice(7,10).reduce((a,b)=>a+(b||0),0);
+    let level, cls;
+    if(next3>=60 || last7>=150){ level='High inflow - reservoir filling fast'; cls='4'; }
+    else if(next3>=20 || last7>=60){ level='Moderate inflow'; cls='3'; }
+    else { level='Low inflow'; cls='1'; }
+    const plain = cls==='4' ? 'Heavy rain is falling over this dam. The water level is likely rising fast, so people downstream should watch for releases.'
+      : cls==='3' ? 'Steady rain over this dam. The water level is likely rising slowly.'
+      : 'Little rain over this dam. The water level is likely steady or falling.';
+    return { last7:Math.round(last7), next3:Math.round(next3), level, cls, plain };
+  }
+
+  const baseLayer = new C.ImageryLayer(new C.UrlTemplateImageryProvider({
+    url:'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    maximumLevel:16, credit:'Imagery (c) Esri' }));
+  const viewer = new C.Viewer('globe', { baseLayer, baseLayerPicker:false, geocoder:false, timeline:false,
+    animation:false, homeButton:false, sceneModePicker:false, navigationHelpButton:false,
+    fullscreenButton:false, infoBox:false, selectionIndicator:false });
+  viewer.scene.globe.enableLighting = false;
+  viewer.camera.flyTo({ destination:C.Cartesian3.fromDegrees(79,22,4200000), duration:0 });
+
+  // Major Indian dams. path = river course downstream [lat,lon], starting near the dam.
+  const DAMS = [
+    { name:'Tehri Dam', river:'Bhagirathi, into the Ganga', loc:[30.38,78.48],
+      states:['Uttarakhand','Uttar Pradesh','Bihar','West Bengal'], cap:'2.6 billion m3', h:'260 m (India’s tallest)',
+      path:[[30.38,78.48],[30.09,78.27],[29.95,78.16],[27.19,78.01],[26.45,80.33],[25.44,81.85],[25.6,85.14],[22.57,88.36]] },
+    { name:'Bhakra Dam (Gobind Sagar)', river:'Sutlej', loc:[31.41,76.43],
+      states:['Himachal Pradesh','Punjab','Haryana','Rajasthan'], cap:'9.34 billion m3', h:'226 m',
+      path:[[31.41,76.43],[30.97,76.53],[30.90,75.85],[30.92,74.61],[31.15,74.00]] },
+    { name:'Sardar Sarovar Dam', river:'Narmada', loc:[21.83,73.75],
+      states:['Gujarat','Madhya Pradesh','Maharashtra','Rajasthan'], cap:'9.5 billion m3', h:'163 m',
+      path:[[22.67,81.75],[23.16,79.95],[22.28,76.47],[21.83,73.75],[21.70,72.97],[21.60,72.60]] },
+    { name:'Indira Sagar Dam', river:'Narmada', loc:[22.28,76.47],
+      states:['Madhya Pradesh','Gujarat'], cap:'12.2 billion m3 (largest in India)', h:'92 m',
+      path:[[22.67,81.75],[23.16,79.95],[22.28,76.47],[21.83,73.75],[21.70,72.97]] },
+    { name:'Hirakud Dam', river:'Mahanadi', loc:[21.57,83.87],
+      states:['Chhattisgarh','Odisha'], cap:'5.9 billion m3', h:'61 m (one of the longest dams)',
+      path:[[21.57,83.87],[20.95,85.00],[20.46,85.88],[20.28,86.62]] },
+    { name:'Nagarjuna Sagar Dam', river:'Krishna', loc:[16.57,79.31],
+      states:['Maharashtra','Karnataka','Telangana','Andhra Pradesh'], cap:'11.5 billion m3', h:'124 m',
+      path:[[17.92,73.66],[16.83,75.72],[16.09,78.90],[16.57,79.31],[16.51,80.65],[15.95,81.20]] },
+    { name:'Srisailam Dam', river:'Krishna', loc:[16.09,78.90],
+      states:['Karnataka','Telangana','Andhra Pradesh'], cap:'8.7 billion m3', h:'145 m',
+      path:[[16.83,75.72],[16.09,78.90],[16.57,79.31],[16.51,80.65]] },
+    { name:'Mettur Dam (Stanley Reservoir)', river:'Kaveri', loc:[11.79,77.80],
+      states:['Karnataka','Tamil Nadu'], cap:'2.6 billion m3', h:'65 m',
+      path:[[12.38,75.49],[12.42,76.57],[11.79,77.80],[10.80,78.69],[10.95,79.38],[10.80,79.84]] },
+    { name:'Krishna Raja Sagara (KRS)', river:'Kaveri', loc:[12.42,76.57],
+      states:['Karnataka','Tamil Nadu'], cap:'1.4 billion m3', h:'39 m',
+      path:[[12.38,75.49],[12.42,76.57],[11.79,77.80],[10.80,78.69],[10.80,79.84]] },
+    { name:'Idukki Dam', river:'Periyar', loc:[9.84,76.97],
+      states:['Kerala','Tamil Nadu'], cap:'2.0 billion m3', h:'168 m (arch dam)',
+      path:[[9.84,76.97],[10.02,76.76],[10.18,76.43],[10.00,76.22]] },
+    { name:'Mullaperiyar Dam', river:'Periyar', loc:[9.53,77.14],
+      states:['Kerala','Tamil Nadu'], cap:'0.44 billion m3', h:'53 m (disputed, 1895)',
+      path:[[9.53,77.14],[9.70,77.40],[9.93,78.12]] },
+  ];
+
+  let pathEntities = [];
+  function clearPath(){ pathEntities.forEach(e=>viewer.entities.remove(e)); pathEntities=[]; }
+
+  function showDam(dam){
+    document.querySelectorAll('.dam').forEach(d=>d.classList.toggle('on', d.dataset.name===dam.name));
+    clearPath();
+    const hb=document.querySelector('.help'); if(hb) hb.open=false;   // free space for the dam list
+    // the river path
+    const flat=[]; dam.path.forEach(p=>{ flat.push(p[1],p[0]); });
+    pathEntities.push(viewer.entities.add({ polyline:{ positions:C.Cartesian3.fromDegreesArray(flat),
+      width:5, material:C.Color.fromCssColorString('#3a9bd9'), clampToGround:true } }));
+    // dam marker
+    pathEntities.push(viewer.entities.add({ position:C.Cartesian3.fromDegrees(dam.loc[1],dam.loc[0]),
+      point:{ pixelSize:14, color:C.Color.fromCssColorString('#76b900'), outlineColor:C.Color.WHITE, outlineWidth:2 },
+      label:{ text:dam.name.split('(')[0].trim(), font:'13px sans-serif', fillColor:C.Color.WHITE, showBackground:true, pixelOffset:new C.Cartesian2(0,-18), scale:0.95 } }));
+    // mouth marker
+    const end=dam.path[dam.path.length-1];
+    pathEntities.push(viewer.entities.add({ position:C.Cartesian3.fromDegrees(end[1],end[0]),
+      point:{ pixelSize:9, color:C.Color.fromCssColorString('#3a9bd9'), outlineColor:C.Color.WHITE, outlineWidth:1 } }));
+
+    // Frame the whole water path, from the dam to where the river ends.
+    const lats=dam.path.map(p=>p[0]).concat(dam.loc[0]), lons=dam.path.map(p=>p[1]).concat(dam.loc[1]);
+    const padLat=Math.max((Math.max(...lats)-Math.min(...lats))*0.25,0.5), padLon=Math.max((Math.max(...lons)-Math.min(...lons))*0.25,0.5);
+    viewer.camera.flyTo({ destination:C.Rectangle.fromDegrees(Math.min(...lons)-padLon, Math.min(...lats)-padLat,
+      Math.max(...lons)+padLon, Math.max(...lats)+padLat), duration:2 });
+
+    $('detail').className='detail show';
+    $('detail').innerHTML =
+      '<h2>'+dam.name+'</h2><div class="riv">River: '+dam.river+'</div>' +
+      '<div class="plain">'+dam.name.split('(')[0].trim()+' stores water on the '+dam.river.split(',')[0]+' river. It can hold up to '+dam.cap+'. '+
+        dam.states.length+' state'+(dam.states.length===1?'':'s')+' depend on this water: '+dam.states.join(', ')+'.</div>' +
+      '<div class="kv"><span class="k">States that depend on it</span><span class="v">'+dam.states.length+'</span></div>' +
+      '<div class="kv"><span class="k">Storage capacity</span><span class="v">'+dam.cap+'</span></div>' +
+      '<div class="kv"><span class="k">Dam height</span><span class="v">'+dam.h+'</span></div>' +
+      '<div class="kv"><span class="k">Coordinates</span><span class="v">'+dam.loc[0].toFixed(3)+', '+dam.loc[1].toFixed(3)+'</span></div>' +
+      '<div class="states">'+dam.states.map(s=>'<span class="st">'+s+'</span>').join('')+'</div>' +
+      '<button id="cmpWater" style="margin-top:12px;width:100%;background:#3a9bd9;color:#06121c;border:none;border-radius:8px;padding:9px;font-size:13px;font-weight:700;cursor:pointer;">Compare the water: 5 years ago and now</button>' +
+      '<div id="cmpOut" style="margin-top:10px"></div>' +
+      '<div id="inflow" class="inflow"><div class="k" style="font-size:12px;color:#8aa06a">Live inflow signal</div>' +
+      '<div style="font-size:12px;color:#6f8456;margin-top:4px">Checking rainfall over the dam...</div></div>';
+
+    // Satellite comparison of the reservoir surface (Sentinel-2, via the backend).
+    $('cmpWater').onclick = async () => {
+      const out = $('cmpOut'), Y = AtlasChange.THIS_YEAR;
+      out.innerHTML = '<div class="ac-msg">Comparing satellite images of the reservoir, about 20 seconds...</div>';
+      const res = await AtlasChange.run({ lat: dam.loc[0], lon: dam.loc[1], layer: 'water', yearA: Y - 5, yearB: Y,
+        radiusKm: 8, place: dam.name.split('(')[0].trim() });
+      out.innerHTML = AtlasChange.html(res);
+      if (res.ok) AtlasChange.draw(viewer, C, res);
+    };
+
+    // Fill the live inflow signal once the rainfall data arrives.
+    inflowSignal(dam.loc[0], dam.loc[1]).then(sig => {
+      const box = $('inflow'); if(!box) return;
+      if(!sig){ box.innerHTML = '<div class="k" style="font-size:12px;color:#8aa06a">Live inflow signal</div>' +
+        '<div style="font-size:12px;color:#6f8456;margin-top:4px">Rainfall data unavailable right now.</div>'; return; }
+      box.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px">' +
+          '<span style="font-size:12px;color:#8aa06a">Live inflow signal</span>' +
+          '<span class="pill p'+sig.cls+'">'+sig.level+'</span></div>' +
+        '<div style="font-size:12.5px;color:#e7efe7;margin:6px 0 2px;line-height:1.45">'+sig.plain+'</div>' +
+        '<div class="kv"><span class="k">Rain over the dam, last 7 days</span><span class="v">'+sig.last7+' mm</span></div>' +
+        '<div class="kv"><span class="k">Rain expected, next 3 days</span><span class="v">'+sig.next3+' mm</span></div>' +
+        '<div style="font-size:11px;color:#6f8456;margin-top:6px">This is live rainfall over the dam (Open-Meteo), the thing that raises the level. The actual stored volume needs a Central Water Commission feed, which has no free live API.</div>';
+    });
+  }
+
+  function renderList(items){
+    const list=$('list'); list.innerHTML='';
+    if(!items.length){ list.innerHTML='<div class="foot">No dam matches that. Try Krishna, Kerala, Bhakra...</div>'; return; }
+    items.forEach(dam=>{
+      const el=document.createElement('div'); el.className='dam'; el.dataset.name=dam.name;
+      el.innerHTML='<div class="n">'+dam.name+'</div><div class="r">'+dam.river+'</div>'+
+        '<div class="s">'+dam.states.length+' states &middot; '+dam.cap+'</div>';
+      el.onclick=()=>showDam(dam); list.appendChild(el);
+    });
+  }
+
+  $('box').addEventListener('input', e=>{
+    const q=norm(e.target.value);
+    renderList(DAMS.filter(d=> !q || norm(d.name).includes(q) || norm(d.river).includes(q) || d.states.some(s=>norm(s).includes(q))));
+  });
+
+  renderList(DAMS);
+  AtlasAssistant.init({ Cesium: window.Cesium, viewer });
+</script>
+</body>
+</html>

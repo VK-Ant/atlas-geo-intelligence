@@ -1,0 +1,58 @@
+# ─── Voice Agent — Docker Compose ────────────────────────────────────
+#
+# Full stack:
+#   backend  → FastAPI (ASR + TTS + Weather Agent) on GPU → port 8000
+#   frontend → Nginx (static + proxy)                    → port 5173
+#   Ollama   → runs on host (not containerized)           → port 11434
+#
+# Usage:
+#   docker compose up --build
+#
+# Prerequisites:
+#   - NVIDIA Container Toolkit installed
+#   - Ollama running on host: $env:OLLAMA_HOST="0.0.0.0"; ollama serve
+#   - ollama pull nemotron-mini
+# ─────────────────────────────────────────────────────────────────────
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: voice-agent-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - OLLAMA_URL=http://host.docker.internal:11434/v1
+      - OLLAMA_MODEL=nemotron-mini:latest
+      - ASR_MODEL=base
+      - ASR_DEVICE=cuda
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: voice-agent-frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    restart: unless-stopped

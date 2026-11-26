@@ -1,0 +1,45 @@
+# ---- Secrets / local config (never commit) ----
+.env
+.env.*
+!.env.example
+frontend/config.js
+
+# ---- Documentation (not published) ----
+docs/
+
+# ---- Python ----
+env/
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.pytest_cache/
+
+# ---- Node / frontend ----
+node_modules/
+dist/
+.vite/
+*.log
+
+# ---- Heavy ML model weights (not the small .glb avatars, which DO ship) ----
+*.task
+*.onnx
+*.gguf
+*.bin
+*.safetensors
+*.tflite
+*.pt
+*.pth
+
+# ---- Media / scratch ----
+*.mp3
+*.wav
+*.mp4
+
+# ---- IDE / OS ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

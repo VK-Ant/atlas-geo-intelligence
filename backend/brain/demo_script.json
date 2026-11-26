@@ -1,0 +1,20 @@
+{
+  "description": "The exact lines you will say in the demo. Edit these to match your script. expect_task = is it a data task. expect_place = should a place be extracted. Run: python -m brain.evaluate --ollama --model nemotron-mini",
+  "lines": [
+    {"text": "hi how are you", "expect_task": false, "expect_place": false},
+    {"text": "what can you do", "expect_task": false, "expect_place": false},
+    {"text": "tell me about the Meenakshi temple in Madurai", "expect_task": false, "expect_place": true},
+    {"text": "show me Mount Fuji", "expect_task": false, "expect_place": true},
+    {"text": "what is the weather in Paris", "expect_task": false, "expect_place": true},
+    {"text": "take me to Marina Bay Sands Singapore", "expect_task": false, "expect_place": true},
+    {"text": "what is it like in Reykjavik right now", "expect_task": false, "expect_place": true},
+    {"text": "fly to the Eiffel Tower", "expect_task": false, "expect_place": true},
+    {"text": "show me the weather at the Grand Canyon", "expect_task": false, "expect_place": true},
+    {"text": "read this invoice and pull out the totals", "expect_task": true, "expect_place": false},
+    {"text": "summarise the report I uploaded", "expect_task": true, "expect_place": false},
+    {"text": "extract vendor names from these pdfs", "expect_task": true, "expect_place": false},
+    {"text": "forecast next quarter from this sales csv", "expect_task": true, "expect_place": false},
+    {"text": "can you check this", "expect_task": true, "expect_place": false},
+    {"text": "thanks that is all", "expect_task": false, "expect_place": false}
+  ]
+}

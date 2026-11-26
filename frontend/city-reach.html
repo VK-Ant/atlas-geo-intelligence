@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+
+<script src="config.js"></script><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Atlas - Discover</title>
+<script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/';</script>
+<link href="https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/Cesium.js"></script>
+<script src="change-tool.js"></script>
+<script src="assistant-widget.js"></script>
+<style>
+  :root { --green:#76b900; --bg:#0a0c0a; --panel:#111511; --line:#232823; }
+  * { box-sizing:border-box; margin:0; } html,body { height:100%; font-family:system-ui,sans-serif; background:var(--bg); color:#e7efe7; }
+  .toolnav{position:fixed;top:10px;left:10px;z-index:60;display:flex;gap:4px;flex-wrap:wrap;background:rgba(10,14,10,.92);border:1px solid #2a3024;border-radius:22px;padding:4px;}
+  .toolnav a{font-size:12px;color:#9ab07a;text-decoration:none;padding:6px 11px;border-radius:18px;}
+  .toolnav a:hover{color:#fff;} .toolnav a.active{background:#76b900;color:#0a0c08;font-weight:700;}
+  .app { display:flex; height:100vh; }
+  #globe { flex:1; position:relative; } .cesium-viewer-bottom { display:none; }
+  .side { width:412px; border-left:1px solid var(--line); display:flex; flex-direction:column; }
+  .head { padding:16px 18px; border-bottom:1px solid var(--line); }
+  .head h1 { font-size:17px; } .head p { font-size:12px; color:#8aa06a; margin-top:4px; }
+  .modes { display:flex; gap:4px; padding:10px 14px 0; flex-wrap:wrap; }
+  .mode { flex:1; min-width:84px; text-align:center; font-size:12.5px; padding:8px 6px; border-radius:9px 9px 0 0; cursor:pointer; background:#0d110b; border:1px solid var(--line); border-bottom:none; color:#9ab07a; }
+  .mode.on { background:var(--green); color:#0a0c08; font-weight:700; }
+  .mode small { display:block; font-size:10px; font-weight:400; opacity:.8; margin-top:1px; }
+  .search { padding:12px 14px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .srow { display:flex; gap:6px; }
+  .search input { flex:1; min-width:0; padding:11px 13px; border-radius:9px; border:1px solid var(--line); background:#0a0c08; color:#fff; font-size:14px; outline:none; }
+  .search input:focus { border-color:var(--green); }
+  #go { padding:0 16px; border:none; border-radius:9px; background:var(--green); color:#0a0c08; font-weight:700; font-size:14px; cursor:pointer; }
+  .optrow { display:flex; gap:6px; margin-top:9px; align-items:center; font-size:12px; color:#8aa06a; flex-wrap:wrap; }
+  .pill { padding:5px 12px; border-radius:20px; background:#141811; border:1px solid var(--line); color:#cfe8b0; cursor:pointer; font-size:12px; }
+  .pill.on { background:var(--green); color:#0a0c08; font-weight:700; border-color:var(--green); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; padding:12px 14px 4px; }
+  .chip { font-size:12px; padding:6px 11px; border-radius:20px; background:#141811; border:1px solid var(--line); color:#cfe8b0; cursor:pointer; }
+  .chip:hover { border-color:var(--green); color:#fff; }
+  .body { flex:1; overflow:auto; padding:10px 14px 20px; }
+  .help { background:rgba(118,185,0,.06); border:1px solid rgba(118,185,0,.25); border-radius:10px; padding:8px 12px; font-size:12px; color:#b9cda3; }
+  .help summary { cursor:pointer; color:#76b900; font-weight:700; }
+  .help ul { margin:6px 0 2px; padding-left:18px; } .help li { margin:3px 0; line-height:1.45; }
+  .where { font-size:11.5px; color:#8aa06a; margin:8px 0; }
+  .foot { padding:10px 14px; font-size:11px; color:#6f8456; border-top:1px solid var(--line); }
+  .langline:not(:empty) { padding:8px 14px; font-size:12.5px; color:#9ab07a; border-bottom:1px solid var(--line); }
+  .langline b { color:#ebff96; } .langline span { color:#8aa06a; }
+</style>
+</head>
+<body>
+<nav class="toolnav"><a href="/">Assistant</a><a href="demo-globe.html">Globe</a><a href="hazards-dashboard.html">Hazards</a><a href="farming-advisory.html">Farming</a><a href="dam-analysis.html">Dams</a><a href="crop-explorer.html">Crops</a><a href="land-scan.html">Detect</a><a href="city-reach.html" class="active">Discover</a><a href="climate.html">Climate</a><a href="about.html">About</a></nav>
+<div class="app">
+  <div id="globe"></div>
+  <div class="side">
+    <div class="head"><h1>Discover a place</h1><p>Put in a city and Atlas connects its famous places into one graph, and tells you why each is known. Also how far you can get, and the public transport.</p></div>
+    <div class="modes" id="modes">
+      <div class="mode on" data-mode="destinations">Destinations<small>famous places</small></div>
+      <div class="mode" data-mode="reach">Reach<small>how far</small></div>
+      <div class="mode" data-mode="transport">Transport<small>bus / train</small></div>
+    </div>
+    <div class="search">
+      <div class="srow"><input id="box" placeholder="A place, e.g. Madurai" autocomplete="off" /><button id="go">Show</button></div>
+      <div class="optrow reach-only" style="display:none">By:
+        <span class="pill tmode on" data-tm="walk">On foot</span><span class="pill tmode" data-tm="drive">By road</span>
+      </div>
+      <div class="optrow reach-only" style="display:none">Minutes:
+        <span class="pill tm on" data-m="5">5</span><span class="pill tm on" data-m="10">10</span><span class="pill tm on" data-m="15">15</span>
+      </div>
+    </div>
+    <div class="chips" id="chips">
+      <span class="chip">Madurai</span><span class="chip">Chennai</span><span class="chip">New York</span><span class="chip">Kodaikanal</span>
+    </div>
+    <div class="langline" id="langline"></div>
+    <div class="body" id="body">
+      <details class="help" open><summary>What each mode shows</summary><ul>
+        <li><b>Destinations</b> finds the famous places around a city from Wikipedia, connects them into one network with city2graph, and tells you why each is known. Tap a place on the map to open its page.</li>
+        <li><b>Reach</b> floods the street graph to show how far you can get in a few minutes on foot or by road.</li>
+        <li><b>Transport</b> lays the mapped buses and trains on top (bus blue, train red). Honest: small-town bus coverage in OpenStreetMap is thin.</li>
+      </ul></details>
+    </div>
+    <div class="foot">Famous places from Wikipedia. Graph, isochrones and transport by city2graph (BSD-3). Streets from OpenStreetMap (ODbL). Runs on the Atlas backend.</div>
+  </div>
+</div>
+
+<script>
+  const C = window.Cesium;
+  const $ = (id) => document.getElementById(id);
+  const viewer = new C.Viewer('globe', {
+    baseLayer: new C.ImageryLayer(new C.UrlTemplateImageryProvider({
+      url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', maximumLevel: 19 })),
+    animation: false, timeline: false, geocoder: false, homeButton: false, sceneModePicker: false,
+    baseLayerPicker: false, navigationHelpButton: false, fullscreenButton: false, infoBox: false, selectionIndicator: false,
+  });
+  viewer.scene.globe.enableLighting = false;
+  viewer.camera.flyTo({ destination: C.Cartesian3.fromDegrees(79, 21, 5200000), duration: 0 });
+
+  let mode = 'destinations', reachMode = 'walk', last = null, marker = null;
+  function minutes() { return Array.from(document.querySelectorAll('.tm.on')).map(e => +e.dataset.m).sort((a, b) => a - b); }
+
+  async function getJson(url) { try { const r = await fetch(url); if (r.ok) return await r.json(); } catch (e) {} return null; }
+  async function geocode(q) {
+    const d = await getJson('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q));
+    if (Array.isArray(d) && d.length) return { lat: +d[0].lat, lon: +d[0].lon, label: d[0].display_name };
+    const p = await getJson('https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=1');
+    const f = p && p.features && p.features[0];
+    if (f && f.geometry) { const pr = f.properties || {}; return { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], label: [pr.name, pr.state, pr.country].filter(Boolean).join(', ') || q }; }
+    return null;
+  }
+  function dropMarker(lat, lon) {
+    if (marker) viewer.entities.remove(marker);
+    const pin = new C.PinBuilder().fromColor(C.Color.fromCssColorString('#76b900'), 36);
+    marker = viewer.entities.add({ position: C.Cartesian3.fromDegrees(lon, lat, 0),
+      billboard: { image: pin.toDataURL(), verticalOrigin: C.VerticalOrigin.BOTTOM,
+        heightReference: C.HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY } });
+  }
+
+  async function run(place) {
+    place = (place || '').trim(); if (!place) return;
+    const body = $('body');
+    body.innerHTML = '<div class="ac-msg">Finding ' + place + '...</div>';
+    const loc = await geocode(place);
+    if (!loc) { body.innerHTML = '<div class="ac-msg">Could not find that place. Try a nearby town.</div>'; return; }
+    last = { place };
+    const name = loc.label.split(',')[0];
+    dropMarker(loc.lat, loc.lon);
+    AtlasClearAll(viewer, undefined);
+    // Show the spoken language up top for Reach and Transport. In Destinations
+    // it already appears as its own Language box, so skip it there.
+    $('langline').innerHTML = '';
+    if (mode !== 'destinations') {
+      AtlasPlaces.language(name, loc.lat, loc.lon).then(d => {
+        $('langline').innerHTML = (d.languages && d.languages.length)
+          ? 'Spoken here: <b>' + d.languages.join(', ') + '</b>' + (d.region ? ' <span>&middot; ' + d.region + '</span>' : '') : '';
+      });
+    }
+    const where = '<div class="where">' + loc.label.split(',').slice(0, 3).join(', ') + ' &middot; ' + loc.lat.toFixed(4) + ', ' + loc.lon.toFixed(4) + '</div>';
+
+    if (mode === 'reach') {
+      const mins = minutes(); if (!mins.length) { body.innerHTML = 'Pick at least one minute mark.'; return; }
+      body.innerHTML = '<div class="ac-msg">Building the street graph around ' + name + ' and flooding out...</div>';
+      const res = await AtlasReach.run({ lat: loc.lat, lon: loc.lon, minutes: mins, mode: reachMode, place: name });
+      body.innerHTML = where + AtlasReach.html(res);
+      if (res.ok) AtlasReach.draw(viewer, C, res, true);
+    } else if (mode === 'transport') {
+      body.innerHTML = '<div class="ac-msg">Loading the buses and trains around ' + name + '...</div>';
+      const res = await AtlasTransit.run({ lat: loc.lat, lon: loc.lon, radius_m: 4000, place: name });
+      body.innerHTML = where + AtlasTransit.html(res);
+      if (res.ok) AtlasTransit.draw(viewer, C, res, true);
+    } else {   // destinations
+      body.innerHTML = '<div class="ac-msg">Finding the famous places around ' + name + ' and connecting them...</div>';
+      const res = await AtlasPlaces.run({ lat: loc.lat, lon: loc.lon, radius_m: 10000, place: name });
+      body.innerHTML = where + AtlasPlaces.html(res);
+      if (res.ok) AtlasPlaces.draw(viewer, C, res, true);
+      // Always add the Language box, even if the places response didn't carry it.
+      AtlasPlaces.language(name, loc.lat, loc.lon).then(d => {
+        if (!d.languages || !d.languages.length) return;
+        const nums = $('body').querySelector('.ac-nums');
+        if (nums && !nums.querySelector('.pl-langbox')) {
+          const box = document.createElement('div'); box.className = 'pl-langbox';
+          box.innerHTML = '<span>Language</span><b>' + d.languages.join(', ') + '</b>';
+          nums.appendChild(box);
+        }
+      });
+    }
+  }
+
+  function setMode(m) {
+    mode = m;
+    document.querySelectorAll('#modes .mode').forEach(x => x.classList.toggle('on', x.dataset.mode === m));
+    document.querySelectorAll('.reach-only').forEach(el => el.style.display = (m === 'reach') ? 'flex' : 'none');
+    if (last) run(last.place);
+  }
+
+  $('go').onclick = () => run($('box').value);
+  $('box').addEventListener('keydown', e => { if (e.key === 'Enter') run($('box').value); });
+  document.querySelectorAll('#chips .chip').forEach(c => c.onclick = () => { $('box').value = c.textContent; run(c.textContent); });
+  document.querySelectorAll('#modes .mode').forEach(el => el.onclick = () => setMode(el.dataset.mode));
+  document.querySelectorAll('.tmode').forEach(p => p.onclick = () => {
+    reachMode = p.dataset.tm; document.querySelectorAll('.tmode').forEach(x => x.classList.toggle('on', x === p)); if (last) run(last.place);
+  });
+  document.querySelectorAll('.tm').forEach(p => p.onclick = () => { p.classList.toggle('on'); if (last) run(last.place); });
+  AtlasAssistant.init({ Cesium: window.Cesium, viewer });
+</script>
+</body>
+</html>

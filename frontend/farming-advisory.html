@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+
+<script src="config.js"></script><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Farming Advisory</title>
+<script src="change-tool.js"></script>
+<script src="assistant-widget.js"></script>
+<style>
+  :root { --green:#76b900; --bg:#0b0d0a; --panel:#131711; --line:#242a20;
+    --good:#59b359; --wait:#f0a824; --dry:#d98a3a; --wet:#3a86d9; }
+  * { box-sizing:border-box; margin:0; }
+  html,body { min-height:100%; font-family:system-ui,sans-serif; background:var(--bg); color:#e8efe2; }
+  .toolnav{position:fixed;top:10px;left:10px;z-index:60;display:flex;gap:4px;background:rgba(10,14,10,.92);border:1px solid #2a3024;border-radius:22px;padding:4px;}
+  .toolnav a{font-size:12px;color:#9ab07a;text-decoration:none;padding:6px 11px;border-radius:18px;}
+  .toolnav a:hover{color:#fff;} .toolnav a.active{background:#76b900;color:#0a0c08;font-weight:700;}
+  .wrap { max-width:760px; margin:0 auto; padding:58px 18px 60px; }
+  h1 { font-size:22px; } .sub { color:#8aa06a; font-size:13px; margin-top:4px; }
+  .row { display:flex; gap:8px; margin-top:18px; }
+  #q { flex:1; padding:12px 14px; border-radius:10px; border:1px solid var(--line);
+    background:#0a0c08; color:#fff; font-size:15px; outline:none; }
+  #q:focus { border-color:var(--green); }
+  #go { padding:12px 22px; border:none; border-radius:10px; background:var(--green);
+    color:#0a0c08; font-weight:700; font-size:15px; cursor:pointer; }
+  .chips { margin-top:10px; display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { font-size:12px; padding:6px 11px; border-radius:20px; background:#141811;
+    border:1px solid var(--line); color:#cfe8b0; cursor:pointer; }
+  .chip:hover { border-color:var(--green); }
+  .status { margin-top:12px; font-size:13px; color:#8aa06a; min-height:18px; }
+  .result { margin-top:16px; display:none; } .result.show { display:block; }
+
+  .verdict { border-radius:16px; padding:22px; display:flex; align-items:center; gap:18px; }
+  .verdict .mark { font-size:13px; font-weight:800; letter-spacing:.08em; padding:9px 14px; border-radius:10px; background:rgba(255,255,255,.1); white-space:nowrap; } .verdict .big { font-size:24px; font-weight:800; line-height:1.15; }
+  .verdict .why { font-size:14px; margin-top:6px; opacity:.92; }
+  .v-good { background:rgba(89,179,89,.14); border:1px solid var(--good); }
+  .v-wait { background:rgba(240,168,36,.14); border:1px solid var(--wait); }
+  .v-dry  { background:rgba(217,138,58,.14); border:1px solid var(--dry); }
+
+  .steps { display:flex; gap:10px; margin-top:16px; }
+  .step { flex:1; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .step .num { display:inline-block; width:26px; height:26px; line-height:26px; text-align:center; border-radius:50%;
+    background:var(--green); color:#0a0c08; font-weight:800; font-size:13px; }
+  .step .t { font-size:12px; color:#8aa06a; text-transform:uppercase; letter-spacing:.05em; margin-top:10px; }
+  .step .v { font-size:24px; font-weight:800; margin-top:4px; }
+  .step .d { font-size:12px; margin-top:4px; color:#b9cda3; }
+
+  .plan { margin-top:16px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px 18px; }
+  .plan h3 { font-size:12px; color:var(--green); text-transform:uppercase; letter-spacing:.06em; margin-bottom:10px; }
+  .plan ol { margin:0; padding-left:20px; } .plan li { font-size:14px; line-height:1.7; }
+
+  .days { margin-top:16px; }
+  .days h3 { font-size:12px; color:#8aa06a; text-transform:uppercase; letter-spacing:.06em; margin-bottom:8px; }
+  .strip { display:flex; gap:6px; }
+  .day { flex:1; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:9px 6px; text-align:center; }
+  .day .dn { font-size:11px; color:#9ab07a; } .day .rain { font-size:13px; font-weight:700; margin-top:5px; }
+  .day .tag { font-size:10px; margin-top:6px; padding:2px 7px; border-radius:20px; display:inline-block; color:#0a0c08; font-weight:700; }
+  .t-good { background:var(--good); } .t-wait { background:var(--wait); }
+  .note { font-size:11px; color:#6f8456; margin-top:20px; line-height:1.5; }
+  @media (max-width:640px){ .steps{flex-direction:column;} }
+  #crop { padding:12px 10px; border-radius:10px; border:1px solid var(--line); background:#0a0c08; color:#fff; font-size:14px; outline:none; }
+  .cropnote { margin-top:16px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 18px; font-size:13.5px; line-height:1.55; color:#cfe8b0; }
+  .cropnote b { color:#fff; }
+  .help { margin-top:10px; background:rgba(118,185,0,.06); border:1px solid rgba(118,185,0,.25); border-radius:10px; padding:8px 12px; font-size:12px; color:#b9cda3; }
+  .help summary { cursor:pointer; color:#76b900; font-weight:700; }
+  .help ul { margin:6px 0 2px; padding-left:18px; } .help li { margin:3px 0; line-height:1.45; }
+
+</style>
+</head>
+<body>
+<nav class="toolnav"><a href="/">Assistant</a><a href="demo-globe.html">Globe</a><a href="hazards-dashboard.html">Hazards</a><a href="farming-advisory.html" class="active">Farming</a><a href="dam-analysis.html">Dams</a><a href="crop-explorer.html">Crops</a><a href="land-scan.html">Detect</a><a href="city-reach.html">Discover</a><a href="climate.html">Climate</a><a href="about.html">About</a></nav>
+<div class="wrap">
+  <h1>Farming Advisory</h1>
+  <div class="sub">When is the soil ready to sow? Pick your crop, enter your place, read the answer.</div>
+
+  <div class="row">
+    <select id="crop" title="Crop">
+      <option value="general">Any crop</option><option value="rice">Rice</option><option value="wheat">Wheat</option>
+      <option value="cotton">Cotton</option><option value="groundnut">Groundnut</option><option value="maize">Maize</option>
+      <option value="millets">Millets</option><option value="vegetables">Vegetables</option>
+    </select>
+    <input id="q" placeholder="Enter a place, e.g. Madurai" autocomplete="off" />
+    <button id="go">Check</button>
+  </div>
+  <details class="help" open><summary>How to read this page</summary><ul>
+    <li>The big box is the answer: <b>GO</b> (sow now), <b>HOLD</b> (wait), or <b>WATER</b> (irrigate first).</li>
+    <li>The three cards show why: how wet the topsoil is, how warm it is, and how much rain is coming.</li>
+    <li>The 7-day strip marks each day as Sow or Wait, so you can plan the week.</li>
+  </ul></details>
+  <div class="chips">
+    <span class="chip">Madurai</span><span class="chip">Thanjavur</span><span class="chip">Coimbatore</span>
+    <span class="chip">Erode</span><span class="chip">Nagpur</span><span class="chip">Ludhiana</span>
+  </div>
+  <div class="status" id="status"></div>
+
+  <div class="result" id="result">
+    <div class="verdict" id="verdict"><div class="mark" id="vmark"></div>
+      <div><div class="big" id="vbig"></div><div class="why" id="vwhy"></div></div></div>
+
+    <div class="steps">
+      <div class="step"><span class="num">1</span><div class="t">Soil moisture</div><div class="v" id="sm"></div><div class="d" id="smd"></div></div>
+      <div class="step"><span class="num">2</span><div class="t">Soil warmth</div><div class="v" id="st"></div><div class="d" id="std"></div></div>
+      <div class="step"><span class="num">3</span><div class="t">Rain ahead</div><div class="v" id="rn"></div><div class="d" id="rnd"></div></div>
+    </div>
+
+    <div class="cropnote" id="cropnote"></div>
+
+    <div class="plan"><h3>What to do</h3><ol id="plan"></ol></div>
+
+    <div class="days"><h3>Next 7 days</h3><div class="strip" id="strip"></div></div>
+  </div>
+
+  <div class="note">
+    Advisory only, from soil moisture, soil temperature and rainfall forecast (Open-Meteo). Crop temperature
+    ranges are general guides. It does not know your seed variety, field drainage or local practice.
+    Use it as a guide, not a rule.
+  </div>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const DAY = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  async function fetchJson(url){ for(let i=0;i<2;i++){ try{ const r=await fetch(url); if(r.ok) return await r.json(); }catch(e){} await new Promise(s=>setTimeout(s,400)); } return null; }
+  async function geocode(q){
+    const d=await fetchJson('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q));
+    if(Array.isArray(d)&&d.length) return {lat:+d[0].lat,lon:+d[0].lon,label:d[0].display_name};
+    const p=await fetchJson('https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&limit=1');
+    const f=p&&p.features&&p.features[0]; if(f&&f.geometry){const pr=f.properties||{}; return {lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],label:[pr.name,pr.city,pr.country].filter(Boolean).join(', ')||q};}
+    return null;
+  }
+  function nowIndex(times){ const n=Date.now(); let b=0,bd=Infinity; for(let i=0;i<times.length;i++){const d=Math.abs(new Date(times[i])-n); if(d<bd){bd=d;b=i;}} return b; }
+
+  // General soil-temperature guides per crop (indicative, not variety-specific).
+  const CROP = {
+    general:    { name:'Most crops',  min:18, max:38, wetOk:false, tip:'Most crops germinate well once the topsoil is above 18 degrees and damp, not soaked.' },
+    rice:       { name:'Rice',        min:20, max:38, wetOk:true,  tip:'Rice likes warm, wet soil. Wet or puddled fields are fine for transplanting.' },
+    wheat:      { name:'Wheat',       min:10, max:25, wetOk:false, tip:'Wheat is a cool-season crop. It germinates best in cool soil, so hot soil means it is too early.' },
+    cotton:     { name:'Cotton',      min:18, max:38, wetOk:false, tip:'Cotton needs warm soil and rots in waterlogged ground. Sow in damp, well-drained soil.' },
+    groundnut:  { name:'Groundnut',   min:20, max:36, wetOk:false, tip:'Groundnut needs warm, loose, damp soil. Avoid sowing just before heavy rain.' },
+    maize:      { name:'Maize',       min:12, max:36, wetOk:false, tip:'Maize tolerates cooler soil than most, but the seed rots if the field stays waterlogged.' },
+    millets:    { name:'Millets',     min:18, max:40, wetOk:false, tip:'Millets are hardy and need little water. Light moisture is enough to sow.' },
+    vegetables: { name:'Vegetables',  min:15, max:32, wetOk:false, tip:'Most vegetables want mild, damp soil. Very hot soil stresses seedlings.' },
+  };
+
+  async function advise(place){
+    const crop = CROP[$('crop').value] || CROP.general;
+    $('status').textContent='Checking soil and weather for '+place+' ...'; $('result').classList.remove('show');
+    const loc=await geocode(place.trim()); if(!loc){ $('status').textContent='Could not find that place.'; return; }
+    const url='https://api.open-meteo.com/v1/forecast?latitude='+loc.lat+'&longitude='+loc.lon+
+      '&daily=precipitation_sum,temperature_2m_max&hourly=soil_moisture_0_to_7cm,soil_temperature_0_to_7cm&forecast_days=7&timezone=auto';
+    const d=await fetchJson(url); if(!d||!d.daily){ $('status').textContent='Weather data unavailable for this place.'; return; }
+
+    let sm=null,stemp=null;
+    if(d.hourly&&d.hourly.time){ const i=nowIndex(d.hourly.time);
+      sm=d.hourly.soil_moisture_0_to_7cm?d.hourly.soil_moisture_0_to_7cm[i]:null;
+      stemp=d.hourly.soil_temperature_0_to_7cm?d.hourly.soil_temperature_0_to_7cm[i]:null; }
+    const rain=d.daily.precipitation_sum||[], tmax=d.daily.temperature_2m_max||[], dates=d.daily.time||[];
+    const rainTotal=rain.reduce((a,b)=>a+(b||0),0);
+    const tempOk = stemp==null || (stemp>=crop.min && stemp<=crop.max);
+    const wetLimit = crop.wetOk ? 0.55 : 0.40;
+    const suitable=dates.map((dt,i)=> (rain[i]||0)<(crop.wetOk?40:20) && tempOk && (sm==null||sm<=wetLimit));
+    let firstGood=suitable.findIndex(Boolean);
+    const heavySoon=(rain[0]||0)+(rain[1]||0)>40;
+
+    // moisture label
+    let ml,mld,mlc;
+    if(sm==null){ml='Unknown';mld='';mlc='#8aa06a';}
+    else if(sm<0.15){ml='Dry';mld='needs water first';mlc='var(--dry)';}
+    else if(sm>0.38){ml='Wet';mld=crop.wetOk?'wet, which suits rice':'too wet, let it drain';mlc=crop.wetOk?'var(--good)':'var(--wet)';}
+    else {ml='Good';mld='workable moisture';mlc='var(--good)';}
+
+    // verdict + plan
+    let mark,big,why,vclass,plan;
+    if(stemp!=null && !tempOk){
+      const cold = stemp < crop.min;
+      mark='HOLD'; big=(cold?'Soil too cool for ':'Soil too warm for ')+crop.name.toLowerCase(); vclass='v-wait';
+      why='The topsoil is '+Math.round(stemp)+' degrees. '+crop.name+' sows best between '+crop.min+' and '+crop.max+' degrees.';
+      plan=[cold?'Wait for warmer weather.':'Wait for cooler weather, or sow a crop that suits the heat.','Check again in a week.','Prepare the field in the meantime.'];
+    } else if(sm!=null&&sm<0.15&&rainTotal<20){
+      mark='WATER'; big='Water the field first'; vclass='v-dry';
+      why='The soil is dry and little rain is expected this week.';
+      plan=['Irrigate the field to bring up moisture, or wait for rain.','Check the soil is damp but not waterlogged.','Then sow.'];
+    } else if(heavySoon){
+      const after=Math.max(firstGood,2); mark='HOLD'; big='Wait about '+after+' day'+(after===1?'':'s'); vclass='v-wait';
+      why='Heavy rain is expected in the next two days.';
+      plan=['Hold off, let the rain pass.','Give the soil a day to drain.','Sow once it is workable, around '+DAY[new Date(dates[Math.min(after,6)]).getDay()]+'.'];
+    } else if(firstGood===0){
+      mark='GO'; big='Good to sow now'; vclass='v-good';
+      why='Soil moisture is workable, warm enough, and no heavy rain today.';
+      plan=['Prepare the seedbed.','Sow today or tomorrow.','Watch the 7-day rain below for the first irrigation.'];
+    } else if(firstGood>0){
+      mark='HOLD'; big='Sow in about '+firstGood+' day'+(firstGood===1?'':'s'); vclass='v-wait';
+      why='Conditions turn suitable on '+DAY[new Date(dates[firstGood]).getDay()]+'.';
+      plan=['Prepare the field now.','Wait until '+DAY[new Date(dates[firstGood]).getDay()]+', when it is dry and warm enough.','Sow then.'];
+    } else {
+      mark='HOLD'; big='No clear window this week'; vclass='v-wait';
+      why='No day in the next seven looks suitable.';
+      plan=['Hold off sowing.','Check again in a few days.'];
+    }
+
+    $('verdict').className='verdict '+vclass;
+    $('vmark').textContent=mark; $('vbig').textContent=big; $('vwhy').textContent=why;
+    $('sm').textContent=ml; $('sm').style.color=mlc; $('smd').textContent=(sm!=null?'About '+Math.round(sm*100)+'% of the topsoil is water, ':'')+mld;
+    $('st').textContent=stemp!=null?Math.round(stemp)+'°C':'--'; $('std').textContent=stemp!=null?(tempOk?'right for '+crop.name.toLowerCase()+' ('+crop.min+' to '+crop.max+')':(stemp<crop.min?'too cool for ':'too warm for ')+crop.name.toLowerCase()):'';
+    $('rn').textContent=Math.round(rainTotal)+' mm'; $('rnd').textContent='total over the next 7 days, '+(heavySoon?'heavy rain soon':'manageable');
+    $('cropnote').innerHTML='<b>'+crop.name+':</b> '+crop.tip;
+    $('plan').innerHTML=plan.map(p=>'<li>'+p+'</li>').join('');
+    $('strip').innerHTML=dates.map((dt,i)=>'<div class="day"><div class="dn">'+DAY[new Date(dt).getDay()]+'</div><div class="rain">'+Math.round(rain[i]||0)+'mm</div><div class="tag '+(suitable[i]?'t-good':'t-wait')+'">'+(suitable[i]?'Sow':'Wait')+'</div></div>').join('');
+    $('status').textContent='Showing '+loc.label.split(',').slice(0,2).join(', ')+'  (Lat '+loc.lat.toFixed(3)+', Lon '+loc.lon.toFixed(3)+')';
+    $('result').classList.add('show');
+  }
+  $('go').onclick=()=>advise($('q').value);
+  $('crop').onchange=()=>{ if($('q').value.trim()) advise($('q').value); };
+  $('q').addEventListener('keydown',e=>{ if(e.key==='Enter') advise($('q').value); });
+  document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{ $('q').value=c.textContent; advise(c.textContent); });
+  AtlasAssistant.init({ viewer: null, side: 'right' });
+</script>
+</body>
+</html>

@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+
+<script src="config.js"></script><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Atlas - Detect</title>
+<script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/';</script>
+<link href="https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/Cesium.js"></script>
+<script src="change-tool.js"></script>
+<script src="assistant-widget.js"></script>
+<style>
+  :root { --green:#76b900; --bg:#0a0c0a; --panel:#111511; --line:#232823; }
+  * { box-sizing:border-box; margin:0; } html,body { height:100%; font-family:system-ui,sans-serif; background:var(--bg); color:#e7efe7; }
+  .toolnav{position:fixed;top:10px;left:10px;z-index:60;display:flex;gap:4px;background:rgba(10,14,10,.92);border:1px solid #2a3024;border-radius:22px;padding:4px;}
+  .toolnav a{font-size:12px;color:#9ab07a;text-decoration:none;padding:6px 11px;border-radius:18px;}
+  .toolnav a:hover{color:#fff;} .toolnav a.active{background:#76b900;color:#0a0c08;font-weight:700;}
+  .app { display:flex; height:100vh; }
+  #globe { flex:1; position:relative; } .cesium-viewer-bottom { display:none; }
+  .side { width:410px; border-left:1px solid var(--line); display:flex; flex-direction:column; }
+  .head { padding:16px 18px; border-bottom:1px solid var(--line); }
+  .head h1 { font-size:17px; } .head p { font-size:12px; color:#8aa06a; margin-top:4px; }
+  .search { padding:12px 14px; border-bottom:1px solid var(--line); }
+  .srow { display:flex; gap:6px; }
+  .search input { flex:1; min-width:0; padding:11px 13px; border-radius:9px; border:1px solid var(--line); background:#0a0c08; color:#fff; font-size:14px; outline:none; }
+  .search input:focus { border-color:var(--green); }
+  #go { padding:0 16px; border:none; border-radius:9px; background:var(--green); color:#0a0c08; font-weight:700; font-size:14px; cursor:pointer; }
+  .radius { display:flex; gap:6px; margin-top:9px; align-items:center; font-size:12px; color:#8aa06a; flex-wrap:wrap; }
+  .actionrow { display:flex; gap:7px; margin-top:10px; }
+  .actionbtn { padding:7px 11px; border-radius:8px; border:1px solid #39442e; background:#182015; color:#d9edc4; cursor:pointer; font-size:12px; }
+  .actionbtn.primary { background:var(--green); color:#0a0c08; border-color:var(--green); font-weight:700; }
+  .actionbtn:disabled { opacity:.55; cursor:wait; }
+  .rad { padding:5px 11px; border-radius:20px; background:#141811; border:1px solid var(--line); color:#cfe8b0; cursor:pointer; font-size:12px; }
+  .rad.on { background:var(--green); color:#0a0c08; font-weight:700; border-color:var(--green); }
+  .custom-radius { display:flex; align-items:center; gap:6px; margin-top:8px; font-size:12px; color:#8aa06a; }
+  .custom-radius input { width:82px; padding:6px 8px; border-radius:7px; border:1px solid var(--line); background:#0a0c08; color:#fff; }
+  .viewrow { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .actionbtn.active { background:#b7d98a; color:#0a0c08; border-color:#b7d98a; font-weight:700; }
+  .recording { color:#ff8b8b; font-weight:700; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; padding:12px 14px 4px; }
+  .chip { font-size:12px; padding:6px 11px; border-radius:20px; background:#141811; border:1px solid var(--line); color:#cfe8b0; cursor:pointer; }
+  .chip:hover { border-color:var(--green); color:#fff; }
+  .body { flex:1; overflow:auto; padding:10px 14px 20px; }
+  .help { background:rgba(118,185,0,.06); border:1px solid rgba(118,185,0,.25); border-radius:10px; padding:8px 12px; font-size:12px; color:#b9cda3; }
+  .help summary { cursor:pointer; color:#76b900; font-weight:700; }
+  .help ul { margin:6px 0 2px; padding-left:18px; } .help li { margin:3px 0; line-height:1.45; }
+  .where { font-size:11.5px; color:#8aa06a; margin-bottom:8px; }
+  .bld { margin-top:10px; padding:9px 11px; border:1px solid var(--line); border-radius:9px; background:var(--panel); font-size:12.5px; line-height:1.45; }
+  .bld b { color:#fff; font-size:14px; } .bld span { display:block; color:#8aa06a; font-size:11px; margin-top:2px; }
+  .foot { padding:10px 14px; font-size:11px; color:#6f8456; border-top:1px solid var(--line); }
+</style>
+</head>
+<body>
+<nav class="toolnav"><a href="/">Assistant</a><a href="demo-globe.html">Globe</a><a href="hazards-dashboard.html">Hazards</a><a href="farming-advisory.html">Farming</a><a href="dam-analysis.html">Dams</a><a href="crop-explorer.html">Crops</a><a href="land-scan.html" class="active">Detect</a><a href="city-reach.html">Discover</a><a href="climate.html">Climate</a><a href="about.html">About</a></nav>
+<div class="app">
+  <div id="globe"></div>
+  <div class="side">
+    <div class="head"><h1>Detect: what is on the ground</h1><p>Farmland, trees, buildings and water around any place, measured from satellite.</p></div>
+    <div class="search">
+      <div class="srow"><input id="box" placeholder="Type a town or village, e.g. Thanjavur" autocomplete="off" /><button id="go">Scan</button></div>
+      <div class="radius">Area around it:
+        <span class="rad" data-r="1">1 km</span><span class="rad on" data-r="2">2 km</span><span class="rad" data-r="3">3 km</span><span class="rad" data-r="5">5 km</span><span class="rad" data-district="1">Whole district</span>
+      </div>
+      <div class="custom-radius">
+        <label for="customKm">Or enter radius:</label>
+        <input id="customKm" type="number" min="0.5" step="0.1" value="2" inputmode="decimal" />
+        <span>km (no preset maximum)</span>
+        <button class="actionbtn" id="applyRadius" type="button">Apply</button>
+      </div>
+      <div class="actionrow">
+        <button class="actionbtn primary" id="build3d" type="button">Build OSM 3D scene</button>
+        <button class="actionbtn" id="clear3d" type="button">Clear 3D</button>
+      </div>
+      <div class="viewrow">
+        <button class="actionbtn" id="walkView" type="button">Street / walking view</button>
+        <button class="actionbtn" id="topView" type="button">Top view</button>
+      </div>
+      <div class="viewrow">
+        <button class="actionbtn" id="recordStart" type="button">● Record view</button>
+        <button class="actionbtn" id="recordStop" type="button" disabled>Stop & save recording</button>
+        <span id="recordStatus" aria-live="polite" style="font-size:11px;color:#8aa06a;align-self:center"></span>
+      </div>
+    </div>
+    <div class="chips" id="chips">
+      <span class="chip">Thanjavur</span><span class="chip">Madurai</span><span class="chip">Kodaikanal</span>
+      <span class="chip">Ludhiana</span><span class="chip">Alappuzha</span><span class="chip">Bengaluru</span>
+    </div>
+    <div class="body" id="body">
+      <details class="help" open><summary>How to use this page</summary><ul>
+        <li>Type a place and press Scan. Atlas colours the ground on the globe and measures each type.</li>
+        <li>Yellow = farmland, green = trees, red = built-up, blue = water.</li>
+        <li>Click a row in the result to show only that type on the map.</li>
+        <li>Choose 1, 2, 3 or 5 km, or enter any custom radius from 0.5 km upward; there is no fixed application maximum. Very large scans may take longer or exceed public data-service and memory limits. Only the selected circular area is processed.</li>
+        <li>Build OSM 3D scene uses the same radius and draws mapped buildings, roads and trees where OpenStreetMap data exists.</li>
+        <li>Street / walking view is a ground-level camera over the procedural map, not street-view photography. Use W/A/S/D to move and click the globe for mouse look; press Escape to release mouse control.</li>
+        <li>Record view captures the Cesium globe canvas and saves a WebM video. Recording is local in your browser; it does not include the side panel or microphone audio.</li>
+      </ul></details>
+    </div>
+    <div class="foot">Land cover: ESA WorldCover 2021, open data. Buildings: OpenStreetMap. Google imagery is used for viewing only and is never analysed.</div>
+  </div>
+</div>
+
+<script>
+  const C = window.Cesium;
+  const $ = (id) => document.getElementById(id);
+  const viewer = new C.Viewer('globe', {
+    baseLayer: new C.ImageryLayer(new C.UrlTemplateImageryProvider({
+      url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', maximumLevel: 19 })),
+    animation:false, timeline:false, geocoder:false, homeButton:false, sceneModePicker:false,
+    baseLayerPicker:false, navigationHelpButton:false, fullscreenButton:false, infoBox:false, selectionIndicator:false,
+  });
+  viewer.scene.globe.enableLighting = false;
+  viewer.camera.flyTo({ destination: C.Cartesian3.fromDegrees(79, 21, 5200000), duration: 0 });
+
+  let radiusKm = 2, last = null, ring = null;
+  let osmSceneEntities = [];
+  let walkMode = false, mediaRecorder = null, recordingChunks = [], recordingStream = null;
+  let lastWalkPointer = null;
+  const OVERPASS_ENDPOINTS = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://overpass.nchc.org.tw/api/interpreter'
+  ];
+
+  async function getJson(url) { try { const r = await fetch(url); if (r.ok) return await r.json(); } catch (e) {} return null; }
+
+  function clearOSMScene() {
+    for (const entity of osmSceneEntities) viewer.entities.remove(entity);
+    osmSceneEntities = [];
+  }
+
+  function osmHeight(tags = {}) {
+    const raw = String(tags.height || '').trim().toLowerCase();
+    let metres = Number.parseFloat(raw);
+    if (raw.includes('ft') || raw.includes("'") || raw.includes('feet')) metres *= 0.3048;
+    if (!Number.isFinite(metres) || metres <= 0) {
+      const levels = Number.parseFloat(tags['building:levels']);
+      metres = Number.isFinite(levels) && levels > 0 ? levels * 3.2 : 8;
+    }
+    return Math.max(3, Math.min(metres, 180));
+  }
+
+  async function fetchOSMFeatures(lat, lon, km) {
+    const radius = Math.round(km * 1000);
+    const query = `[out:json][timeout:35];(way["building"](around:${radius},${lat},${lon});way["highway"~"^(primary|secondary|tertiary|residential|unclassified|service)$"](around:${radius},${lat},${lon});node["natural"="tree"](around:${radius},${lat},${lon}););out geom;`;
+    let lastError = null;
+    for (const endpoint of OVERPASS_ENDPOINTS) {
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'Accept': 'application/json' },
+          body: 'data=' + encodeURIComponent(query)
+        });
+        if (!response.ok) throw new Error('Overpass returned HTTP ' + response.status);
+        return await response.json();
+      } catch (error) { lastError = error; }
+    }
+    throw lastError || new Error('No public Overpass endpoint responded');
+  }
+
+  async function buildOSM3D() {
+    if (!last) { $('body').innerHTML = '<div class="ac-msg">Search for any place first, then build its 3D scene.</div>'; return; }
+    const button = $('build3d');
+    button.disabled = true;
+    button.textContent = 'Loading OSM data…';
+    clearOSMScene();
+    try {
+      const { lat, lon } = last.loc;
+      const data = await fetchOSMFeatures(lat, lon, radiusKm);
+      const elements = Array.isArray(data.elements) ? data.elements : [];
+      const buildings = elements.filter(e => e.type === 'way' && e.tags && e.tags.building && Array.isArray(e.geometry));
+      const roads = elements.filter(e => e.type === 'way' && e.tags && e.tags.highway && Array.isArray(e.geometry));
+      const trees = elements.filter(e => e.type === 'node' && e.tags && e.tags.natural === 'tree');
+
+      // Keep browser rendering responsive in dense city centres. This is a
+      // display cap, not a claim that the remaining OSM buildings do not exist.
+      const buildingLimit = 1800, roadLimit = 500, treeLimit = 500;
+      for (const way of buildings.slice(0, buildingLimit)) {
+        const coords = way.geometry.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon));
+        if (coords.length < 4) continue;
+        const positions = coords.map(p => C.Cartesian3.fromDegrees(p.lon, p.lat));
+        const h = osmHeight(way.tags);
+        const entity = viewer.entities.add({
+          name: way.tags.name || way.tags.building || 'OSM building',
+          properties: { osm_id: way.id, source: 'OpenStreetMap', height_m: h, height_source: way.tags.height ? 'OSM height tag' : (way.tags['building:levels'] ? 'OSM level estimate' : 'default estimate') },
+          polygon: {
+            hierarchy: positions,
+            height: 0,
+            extrudedHeight: h,
+            material: C.Color.fromCssColorString('#c8bda8').withAlpha(0.88),
+            outline: true,
+            outlineColor: C.Color.fromCssColorString('#554d42').withAlpha(0.9),
+            closeTop: true,
+            closeBottom: true
+          }
+        });
+        osmSceneEntities.push(entity);
+      }
+      for (const way of roads.slice(0, roadLimit)) {
+        const coords = way.geometry.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon));
+        if (coords.length < 2) continue;
+        const entity = viewer.entities.add({
+          name: 'OSM ' + way.tags.highway + ' road',
+          polyline: { positions: coords.map(p => C.Cartesian3.fromDegrees(p.lon, p.lat, 1.5)), width: 2, material: C.Color.fromCssColorString('#e4c98b').withAlpha(0.65), clampToGround: true }
+        });
+        osmSceneEntities.push(entity);
+      }
+      for (const tree of trees.slice(0, treeLimit)) {
+        const entity = viewer.entities.add({
+          name: tree.tags.name || 'Mapped tree',
+          position: C.Cartesian3.fromDegrees(tree.lon, tree.lat),
+          point: { pixelSize: 6, color: C.Color.fromCssColorString('#398b48'), outlineColor: C.Color.WHITE.withAlpha(0.65), outlineWidth: 1, heightReference: C.HeightReference.CLAMP_TO_GROUND }
+        });
+        osmSceneEntities.push(entity);
+      }
+      viewer.camera.flyTo({ destination: C.Cartesian3.fromDegrees(lon, lat, Math.max(900, radiusKm * 2500)), orientation: { heading: 0, pitch: C.Math.toRadians(-38), roll: 0 }, duration: 1.5 });
+      const capped = buildings.length > buildingLimit || roads.length > roadLimit || trees.length > treeLimit;
+      const note = capped ? ' Display capped for browser performance; zoom in or reduce the radius for more detail.' : '';
+      const box = document.createElement('div');
+      box.className = 'bld';
+      box.innerHTML = `<b>${Math.min(buildings.length, buildingLimit).toLocaleString()} 3D buildings</b><span>${Math.min(roads.length, roadLimit).toLocaleString()} road segments · ${Math.min(trees.length, treeLimit).toLocaleString()} mapped trees. Building heights use OSM tags where available; otherwise estimates are shown in feature properties.${note}</span><span>Source: OpenStreetMap contributors. Coverage varies by location; unmapped features will not appear.</span>`;
+      $('body').appendChild(box);
+    } catch (error) {
+      const box = document.createElement('div');
+      box.className = 'bld';
+      box.textContent = 'Could not load the 3D OSM scene: ' + (error.message || 'public map data service unavailable') + '. Try again later or reduce the scan radius.';
+      $('body').appendChild(box);
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Build OSM 3D scene';
+    }
+  }
+  function setRadius(km) {
+    const value = Number(km);
+    if (!Number.isFinite(value) || value < 0.5) {
+      alert('Enter a valid radius of at least 0.5 km. There is no fixed upper limit, but very large scans may take longer or exceed data-service and memory limits.');
+      return false;
+    }
+    radiusKm = Math.round(value * 10) / 10;
+    if (radiusKm >= 25) {
+      const proceed = confirm('You selected ' + radiusKm + ' km. Large areas can take significantly longer, and public OSM / raster services may time out or limit requests. Continue with this radius?');
+      if (!proceed) return false;
+    }
+    $('customKm').value = String(radiusKm);
+    document.querySelectorAll('.rad').forEach(x => x.classList.toggle('on', Number(x.dataset.r) === radiusKm));
+    if (last) drawRing(last.loc.lat, last.loc.lon, radiusKm);
+    return true;
+  }
+
+  function enterStreetView() {
+    if (!last) { alert('Search for a place first.'); return; }
+    walkMode = true;
+    const { lat, lon } = last.loc;
+    const height = 2.0;
+    viewer.camera.flyTo({
+      destination: C.Cartesian3.fromDegrees(lon, lat, height),
+      orientation: { heading: viewer.camera.heading, pitch: C.Math.toRadians(-3), roll: 0 },
+      duration: 1.8,
+      complete: () => { $('walkView').classList.add('active'); $('walkView').textContent = 'Walking mode ON · click globe'; }
+    });
+    $('recordStatus').textContent = 'W/A/S/D move · click globe for mouse look';
+  }
+
+  function exitStreetView() {
+    walkMode = false;
+    $('walkView').classList.remove('active');
+    $('walkView').textContent = 'Street / walking view';
+    $('recordStatus').textContent = '';
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  const globeCanvas = viewer.scene.canvas;
+  globeCanvas.addEventListener('click', () => {
+    if (walkMode && document.pointerLockElement !== globeCanvas && globeCanvas.requestPointerLock) globeCanvas.requestPointerLock();
+  });
+  document.addEventListener('pointerlockchange', () => { lastWalkPointer = null; });
+  document.addEventListener('mousemove', (event) => {
+    if (!walkMode || document.pointerLockElement !== globeCanvas) return;
+    viewer.camera.setView({ orientation: {
+      heading: viewer.camera.heading - event.movementX * 0.002,
+      pitch: Math.max(C.Math.toRadians(-65), Math.min(C.Math.toRadians(35), viewer.camera.pitch - event.movementY * 0.002)),
+      roll: 0
+    }});
+  });
+  document.addEventListener('keydown', (event) => {
+    if (!walkMode || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    const key = event.key.toLowerCase();
+    const step = event.shiftKey ? 12 : 3;
+    if (['w','a','s','d'].includes(key)) event.preventDefault();
+    if (key === 'w') viewer.camera.moveForward(step);
+    if (key === 's') viewer.camera.moveBackward(step);
+    if (key === 'a') viewer.camera.moveLeft(step);
+    if (key === 'd') viewer.camera.moveRight(step);
+    if (key === 'escape') exitStreetView();
+  });
+
+  function startRecording() {
+    if (!viewer.canvas.captureStream || !window.MediaRecorder) {
+      alert('Canvas recording is not supported in this browser. Try a recent Chrome, Edge or Firefox.');
+      return;
+    }
+    try {
+      recordingStream = viewer.canvas.captureStream(30);
+      const mimeType = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+      mediaRecorder = new MediaRecorder(recordingStream, mimeType ? { mimeType } : undefined);
+      recordingChunks = [];
+      mediaRecorder.ondataavailable = event => { if (event.data && event.data.size) recordingChunks.push(event.data); };
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordingChunks, { type: mediaRecorder.mimeType || 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'atlas-scene-' + new Date().toISOString().replace(/[:.]/g, '-') + '.webm';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        if (recordingStream) recordingStream.getTracks().forEach(track => track.stop());
+        $('recordStatus').textContent = 'Recording saved as WebM (globe view only)';
+        $('recordStart').disabled = false; $('recordStop').disabled = true;
+      };
+      mediaRecorder.start(1000);
+      $('recordStart').disabled = true; $('recordStop').disabled = false;
+      $('recordStatus').innerHTML = '<span class="recording">● Recording globe canvas only…</span>'; 
+    } catch (error) {
+      alert('Could not start recording: ' + error.message);
+    }
+  }
+
+  function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  }
+
+  async function geocode(q) {
+    const d = await getJson('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q));
+    if (Array.isArray(d) && d.length) return { lat: +d[0].lat, lon: +d[0].lon, label: d[0].display_name };
+    const p = await getJson('https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=1');
+    const f = p && p.features && p.features[0];
+    if (f && f.geometry) { const pr = f.properties || {}; return { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], label: [pr.name, pr.state, pr.country].filter(Boolean).join(', ') || q }; }
+    return null;
+  }
+
+  // Buildings people have mapped in OpenStreetMap inside the circle (count only).
+  async function buildingCount(lat, lon, km) {
+    const q = '[out:json][timeout:25];way["building"](around:' + Math.round(km * 1000) + ',' + lat + ',' + lon + ');out count;';
+    const d = await getJson('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q));
+    const t = d && d.elements && d.elements[0] && d.elements[0].tags;
+    return t ? parseInt(t.ways || t.total || '0', 10) : null;
+  }
+
+  function drawRing(lat, lon, km) {
+    if (ring) viewer.entities.remove(ring);
+    ring = viewer.entities.add({ position: C.Cartesian3.fromDegrees(lon, lat),
+      ellipse: { semiMajorAxis: km * 1000, semiMinorAxis: km * 1000, fill: false, outline: true,
+        outlineColor: C.Color.WHITE.withAlpha(0.9), outlineWidth: 2, height: 0 } });
+  }
+
+  async function scanDistrict(place) {
+    place = (place || '').trim();
+    if (!place) { alert('Type a place first, then choose Whole district.'); return; }
+    const body = $('body'); clearOSMScene();
+    body.innerHTML = '<div class="ac-msg">Reading the whole ' + place + ' district from satellite and masking it to the district boundary. This takes longer than a small scan...</div>';
+    const res = await AtlasLand.run({ place, district: true });
+    if (!res.ok) { body.innerHTML = '<div class="ac-msg">' + (res.message || 'Could not scan that district.') + '</div>'; return; }
+    last = { place, loc: { lat: res.lat, lon: res.lon, label: res.district_name || place } };
+    body.innerHTML = '<div class="where">' + (res.district_name || place).split(',').slice(0, 3).join(', ') + '</div>' +
+      '<div id="card">' + AtlasLand.html(res) + '</div>';
+    AtlasLand.draw(viewer, C, res, null, true);
+    AtlasLand.bind($('card'), viewer, C, res);
+  }
+
+  async function scan(place) {
+    place = (place || '').trim(); if (!place) return;
+    const body = $('body');
+    body.innerHTML = '<div class="ac-msg">Finding ' + place + '...</div>';
+    const loc = await geocode(place);
+    if (!loc) { body.innerHTML = '<div class="ac-msg">Could not find that place. Try a nearby town.</div>'; return; }
+    const name = loc.label.split(',')[0];
+    last = { place, loc };
+    drawRing(loc.lat, loc.lon, radiusKm);
+    viewer.camera.flyTo({ destination: C.Cartesian3.fromDegrees(loc.lon, loc.lat, radiusKm * 4200), duration: 2 });
+    body.innerHTML = '<div class="ac-msg">Scanning the ground within ' + radiusKm + ' km of ' + name + '. This takes a few seconds...</div>';
+
+    const res = await AtlasLand.run({ lat: loc.lat, lon: loc.lon, radiusKm, place: name });
+    body.innerHTML = '<div class="where">' + loc.label.split(',').slice(0, 3).join(', ') +
+      ' &middot; Lat ' + loc.lat.toFixed(4) + ', Lon ' + loc.lon.toFixed(4) + '</div>' +
+      '<div id="card">' + AtlasLand.html(res) + '</div><div class="bld" id="bld">Counting mapped buildings...</div>';
+    if (!res.ok) { $('bld').remove(); return; }
+    AtlasLand.draw(viewer, C, res, null, false);
+    AtlasLand.bind($('card'), viewer, C, res);
+
+    const n = await buildingCount(loc.lat, loc.lon, radiusKm);
+    const b = $('bld'); if (!b) return;
+    b.innerHTML = n == null
+      ? 'Building count unavailable right now.<span>The OpenStreetMap service did not answer.</span>'
+      : '<b>' + n.toLocaleString() + '</b> buildings mapped here in OpenStreetMap' +
+        '<span>Volunteers draw these by hand, so villages are often incomplete. The red built-up area above is the fuller picture.</span>';
+  }
+
+  $('go').onclick = () => scan($('box').value);
+  $('build3d').onclick = buildOSM3D;
+  $('clear3d').onclick = () => { clearOSMScene(); const note = document.createElement('div'); note.className = 'bld'; note.textContent = 'OSM 3D scene cleared.'; $('body').appendChild(note); };
+  $('box').addEventListener('keydown', e => { if (e.key === 'Enter') scan($('box').value); });
+  document.querySelectorAll('.chip').forEach(c => c.onclick = () => { $('box').value = c.textContent; scan(c.textContent); });
+  document.querySelectorAll('.rad').forEach(r => r.onclick = () => {
+    if (r.dataset.district) {
+      document.querySelectorAll('.rad').forEach(x => x.classList.remove('on')); r.classList.add('on');
+      scanDistrict((last && last.place) || $('box').value);
+      return;
+    }
+    if (!setRadius(r.dataset.r)) return;
+    if (last) { clearOSMScene(); scan(last.place); }
+  });
+  $('applyRadius').onclick = () => {
+    if (!setRadius($('customKm').value)) return;
+    if (last) { clearOSMScene(); scan(last.place); }
+  };
+  $('customKm').addEventListener('keydown', e => { if (e.key === 'Enter') $('applyRadius').click(); });
+  $('walkView').onclick = () => walkMode ? exitStreetView() : enterStreetView();
+  $('topView').onclick = () => {
+    exitStreetView();
+    if (!last) return;
+    viewer.camera.flyTo({ destination: C.Cartesian3.fromDegrees(last.loc.lon, last.loc.lat, Math.max(1200, radiusKm * 3000)), orientation: { heading: 0, pitch: C.Math.toRadians(-90), roll: 0 }, duration: 1.5 });
+  };
+  $('recordStart').onclick = startRecording;
+  $('recordStop').onclick = stopRecording;
+  AtlasAssistant.init({ Cesium: window.Cesium, viewer });
+</script>
+</body>
+</html>

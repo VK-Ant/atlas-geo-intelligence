@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="config.js"></script>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Atlas - About</title>
+<style>
+  :root{ --green:#76b900; --bg:#0a0c0a; --ink:#e7efe7; --muted:#8aa06a; --line:#232823; --card:#111511; }
+  *{box-sizing:border-box;margin:0;}
+  html,body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,sans-serif;}
+  .toolnav{position:sticky;top:0;z-index:30;display:flex;gap:4px;flex-wrap:wrap;background:rgba(10,14,10,.95);border-bottom:1px solid #1b2410;padding:8px 12px;}
+  .toolnav a{font-size:12px;color:#9ab07a;text-decoration:none;padding:6px 11px;border-radius:18px;}
+  .toolnav a:hover{color:#fff;} .toolnav a.active{background:var(--green);color:#0a0c08;font-weight:700;}
+  .wrap{max-width:900px;margin:0 auto;padding:34px 20px 60px;}
+  .hero h1{font-size:30px;letter-spacing:.3px;}
+  .hero h1 span{color:var(--green);}
+  .hero .tag{color:var(--muted);font-size:14px;margin-top:6px;letter-spacing:.4px;}
+  .hero p{margin-top:16px;font-size:15px;line-height:1.6;color:#cdd8c6;max-width:720px;}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;}
+  .chip{font-size:11.5px;color:#bfe08a;border:1px solid #2c3a1e;background:#141a10;border-radius:14px;padding:5px 11px;}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--green);margin:34px 0 12px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px 16px;}
+  .card h3{font-size:15px;margin-bottom:5px;}
+  .card h3 a{color:#eaf6dd;text-decoration:none;} .card h3 a:hover{color:var(--green);}
+  .card p{font-size:12.8px;line-height:1.5;color:#b7c6ac;}
+  .card .src{font-size:11px;color:#6f8456;margin-top:8px;}
+  .rowlist{font-size:13.5px;line-height:1.7;color:#cdd8c6;}
+  .rowlist b{color:#eaf6dd;}
+  .foot{margin-top:40px;border-top:1px solid var(--line);padding-top:18px;font-size:12.5px;color:var(--muted);line-height:1.6;}
+  .foot b{color:#cdd8c6;}
+  a.ext{color:var(--green);text-decoration:none;}
+</style>
+</head>
+<body>
+<nav class="toolnav">
+  <a href="/">Assistant</a><a href="demo-globe.html">Globe</a><a href="hazards-dashboard.html">Hazards</a>
+  <a href="farming-advisory.html">Farming</a><a href="dam-analysis.html">Dams</a><a href="crop-explorer.html">Crops</a>
+  <a href="land-scan.html">Detect</a><a href="city-reach.html">Discover</a><a href="climate.html">Climate</a>
+  <a href="about.html" class="active">About</a>
+</nav>
+
+<div class="wrap">
+  <div class="hero">
+    <h1><span>Atlas</span> - Geo Intelligence</h1>
+    <div class="tag">Explore · Discover · Understand</div>
+    <p>A local-first geo-intelligence assistant: a 3D globe, a voice-and-text assistant, and a set of
+    tools that answer real questions about any place on Earth in plain language. Every data source is
+    open. The assistant's speech, language and voice run on your own machine. Answers come as one clear
+    sentence, a few figures, and a picture on the globe, with honest limits stated in the product.</p>
+    <div class="chips">
+      <span class="chip">Local-first assistant</span>
+      <span class="chip">CesiumJS 3D globe</span>
+      <span class="chip">Free & open data</span>
+      <span class="chip">Honest, measured vs estimated</span>
+    </div>
+  </div>
+
+  <h2>Every feature</h2>
+  <div class="grid">
+    <div class="card">
+      <h3><a href="/">Assistant</a></h3>
+      <p>Ask anything about a place by voice or text. The globe flies there, and the answer is drawn on the map and spoken aloud.</p>
+      <div class="src">Speech, language and voice run on-device (faster-whisper, Nemotron, local TTS).</div>
+    </div>
+    <div class="card">
+      <h3><a href="demo-globe.html">Globe</a></h3>
+      <p>A realistic 3D globe you can fly and tilt, over satellite imagery, with optional terrain and 3D buildings.</p>
+      <div class="src">CesiumJS · Esri satellite (keyless) · optional Cesium ion for 3D.</div>
+    </div>
+    <div class="card">
+      <h3><a href="hazards-dashboard.html">Hazards</a></h3>
+      <p>Hazard Watch: recent earthquakes and weather-driven risks around a place, so you can see what is happening nearby.</p>
+      <div class="src">USGS earthquakes · Open-Meteo weather and flood.</div>
+    </div>
+    <div class="card">
+      <h3><a href="farming-advisory.html">Farming</a></h3>
+      <p>Farming Advisory: soil, rainfall and weather for a location, framed as plain guidance for what grows well there.</p>
+      <div class="src">Open-Meteo (weather, soil, rainfall) · OpenStreetMap.</div>
+    </div>
+    <div class="card">
+      <h3><a href="dam-analysis.html">Dams</a></h3>
+      <p>Dam Analysis: how a reservoir's water, or an area's green cover, changed between two years, read straight from satellite.</p>
+      <div class="src">Sentinel-2 (Earth Search STAC) · NDWI / NDVI.</div>
+    </div>
+    <div class="card">
+      <h3><a href="crop-explorer.html">Crops</a></h3>
+      <p>Crop Explorer: which region grows what. Type a crop, a state or a country and see where it is grown.</p>
+      <div class="src">Curated open agricultural tables.</div>
+    </div>
+    <div class="card">
+      <h3><a href="land-scan.html">Detect</a></h3>
+      <p>What is on the ground: farmland, trees, buildings and water around any point or across a whole district, measured from satellite land cover.</p>
+      <div class="src">ESA WorldCover 10 m (CC BY 4.0).</div>
+    </div>
+    <div class="card">
+      <h3><a href="city-reach.html">Discover</a></h3>
+      <p>A traveller's view of a place: a city's famous places ranked by real popularity and connected into one graph, why each is known and the local language, how far you can get on foot or by road, and the public transport around it.</p>
+      <div class="src">Wikipedia / Wikidata · OpenStreetMap Overpass · OSRM · city2graph.</div>
+    </div>
+    <div class="card">
+      <h3><a href="climate.html">Climate</a></h3>
+      <p>Climate Lens: a realistic 3D map where every patch of an area (state, district, city or locality) is scored for climate-action priority from heat, sealed ground, greenery and people. Click a patch to highlight it and see its real ground, with the drivers, statistics and place name.</p>
+      <div class="src">ESA WorldCover · Landsat C2 L2 surface temperature · Nominatim.</div>
+    </div>
+  </div>
+
+  <h2>The principle</h2>
+  <div class="rowlist">
+    <b>Local-first.</b> The assistant's speech recognition, language model and voice run on your own machine.<br>
+    <b>Free and open.</b> Every data source is open; the only optional token is a free Cesium ion one for 3D terrain and buildings.<br>
+    <b>People easily understand.</b> One plain sentence, a few figures, a clear picture, and honest limits stated in the product. Where a number is estimated rather than measured, Atlas says so.
+  </div>
+
+  <h2>Data sources</h2>
+  <div class="rowlist">
+    OpenStreetMap / Overpass · Nominatim · Wikipedia · Wikidata · ESA WorldCover · Sentinel-2 (Earth Search STAC) ·
+    Landsat Collection 2 · OSRM · Esri World Imagery · Open-Meteo · USGS. All free and keyless.
+  </div>
+
+  <div class="foot">
+    Part of the <b>Ant Intelligence</b> ecosystem, built as independent applied AI research and engineering
+    through <b>Arikizui Lab</b> by VK-Ant. A proof of concept and learning exploration, built step by step.
+  </div>
+</div>
+</body>
+</html>
