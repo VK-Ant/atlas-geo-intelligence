@@ -9,15 +9,5 @@ export const AVATARS = [
     "file": "human_m3.glb",
     "name": "Human M3",
     "path": "/models/human_m3.glb"
-  },
-  {
-    "file": "mpfb.glb",
-    "name": "Mpfb",
-    "path": "/models/mpfb.glb"
-  },
-  {
-    "file": "rpm-avatar.glb",
-    "name": "Rpm Avatar",
-    "path": "/models/rpm-avatar.glb"
   }
 ];

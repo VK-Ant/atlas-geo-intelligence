@@ -43,3 +43,4 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+frontend/public/atlas-token.js

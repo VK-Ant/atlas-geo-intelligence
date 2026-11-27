@@ -61,7 +61,7 @@ ribbon, and the headline names the place and the data sources.
 
 **Data, all free and keyless:**
 - Greenery, tree canopy and sealed ground: **ESA WorldCover 10 m** (CC BY 4.0) — measured.
-- Surface temperature (heat): computed from raw **Landsat Collection 2 Level-1** bands (the full single-channel LST workflow: radiance, brightness temperature, NDVI emissivity, correction) via Microsoft Planetary Computer when a clear scene exists. Falls back to the Landsat Level-2 surface-temperature product, then a transparent estimate. The panel tags which was used (computed / measured / estimated).
+- Surface temperature (heat): the **Landsat Collection 2 Level-2** surface-temperature product, read from **Microsoft Planetary Computer** (open, keyless, no AWS). USGS already applies the full LST workflow and atmospheric correction to make this product, so it is more accurate than a manual single-channel LST. Falls back to a transparent estimate. The panel tags which was used (measured / estimated). The raw single-channel workflow needs Landsat Level-1 (AWS-only); its code is kept in `backend/geo_lst.py` for reference.
 - Population: a transparent estimate from built-up density (a free population grid can be wired later).
 - Place names and extent: **Nominatim** (OpenStreetMap).
 

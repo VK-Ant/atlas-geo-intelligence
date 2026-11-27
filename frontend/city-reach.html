@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 
-<script src="config.js"></script><meta charset="utf-8" />
+<script src="/atlas-token.js"></script><meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Atlas - Discover</title>
-<script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/';</script>
-<link href="https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/Cesium.js"></script>
+<script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.131.0/Build/Cesium/';</script>
+<link href="https://cdn.jsdelivr.net/npm/cesium@1.131.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.131.0/Build/Cesium/Cesium.js"></script>
 <script src="change-tool.js"></script>
 <script src="assistant-widget.js"></script>
 <style>
@@ -47,7 +47,7 @@
 </style>
 </head>
 <body>
-<nav class="toolnav"><a href="/">Assistant</a><a href="demo-globe.html">Globe</a><a href="hazards-dashboard.html">Hazards</a><a href="farming-advisory.html">Farming</a><a href="dam-analysis.html">Dams</a><a href="crop-explorer.html">Crops</a><a href="land-scan.html">Detect</a><a href="city-reach.html" class="active">Discover</a><a href="climate.html">Climate</a><a href="about.html">About</a></nav>
+<nav class="toolnav"><a href="/">Assistant</a><a href="demo-globe.html">Globe</a><a href="hazards-dashboard.html">Hazards</a><a href="farming-advisory.html">Farming</a><a href="dam-analysis.html">Dams</a><a href="crop-explorer.html">Crops</a><a href="land-scan.html">Detect</a><a href="city-reach.html" class="active">Discover</a><a href="climate.html">Climate</a><a href="floodwatch.html">Flood</a><a href="about.html">About</a></nav>
 <div class="app">
   <div id="globe"></div>
   <div class="side">
@@ -91,6 +91,7 @@
     baseLayerPicker: false, navigationHelpButton: false, fullscreenButton: false, infoBox: false, selectionIndicator: false,
   });
   viewer.scene.globe.enableLighting = false;
+  (async()=>{ const io=window.ATLAS_ION_TOKEN||''; if(!io) return; try{ C.Ion.defaultAccessToken=io; viewer.scene.setTerrain(C.Terrain.fromWorldTerrain()); }catch(e){ console.warn('3D terrain off:', e.message); } })();
   viewer.camera.flyTo({ destination: C.Cartesian3.fromDegrees(79, 21, 5200000), duration: 0 });
 
   let mode = 'destinations', reachMode = 'walk', last = null, marker = null;

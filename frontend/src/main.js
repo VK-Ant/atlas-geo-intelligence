@@ -107,6 +107,7 @@ function render() {
             <a href="land-scan.html">Detect</a>
             <a href="city-reach.html">Discover</a>
             <a href="climate.html">Climate</a>
+            <a href="floodwatch.html">Flood</a>
             <a href="about.html">About</a>
           </nav>
         </div>

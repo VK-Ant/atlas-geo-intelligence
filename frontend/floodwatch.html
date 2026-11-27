@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="/atlas-token.js"></script>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Atlas - Flood Watch</title>
+<script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.131.0/Build/Cesium/';</script>
+<link href="https://cdn.jsdelivr.net/npm/cesium@1.131.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.131.0/Build/Cesium/Cesium.js"></script>
+<style>
+  :root{ --water:#2f7fd6; --ok:#49c17a; --bg:#070b10; --ink:#e7efe7; --glass:rgba(11,17,25,.94); --glass-line:rgba(255,255,255,.1); }
+  *{box-sizing:border-box;margin:0;}
+  html,body{height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden;}
+  #map{position:absolute;inset:0;}
+  .cesium-widget-credits,.cesium-credit-logoContainer{display:none!important;}
+  .toolnav{position:absolute;top:0;left:0;right:0;z-index:30;display:flex;gap:4px;flex-wrap:wrap;align-items:center;background:rgba(6,10,14,.85);backdrop-filter:blur(10px);border-bottom:1px solid #141e28;padding:8px 12px;}
+  .toolnav .brand{font-weight:800;font-size:14px;margin-right:8px;display:flex;align-items:center;gap:7px;}
+  .toolnav .brand i{width:16px;height:16px;border-radius:4px;background:linear-gradient(135deg,#2f7fd6,#49c17a);display:inline-block;}
+  .toolnav a{font-size:12px;color:#9ab0c7;text-decoration:none;padding:6px 10px;border-radius:16px;}
+  .toolnav a:hover{color:#fff;} .toolnav a.active{background:var(--water);color:#fff;font-weight:700;}
+  .toolnav .spacer{flex:1;}
+  .search{display:flex;gap:5px;}
+  .search input{width:250px;max-width:46vw;font-size:12.5px;color:#eaf2f8;background:rgba(10,16,22,.9);border:1px solid var(--glass-line);border-radius:16px;padding:7px 13px;outline:none;}
+  .search input:focus{border-color:var(--water);}
+  .search button{font-size:12px;color:#fff;background:var(--water);border:0;border-radius:16px;padding:7px 15px;cursor:pointer;font-weight:700;}
+  .panel{position:absolute;z-index:20;background:var(--glass);border:1px solid var(--glass-line);border-radius:16px;backdrop-filter:blur(14px);padding:14px 15px;box-shadow:0 10px 40px rgba(0,0,0,.4);}
+  .left{left:14px;top:58px;width:250px;max-height:calc(100vh - 150px);overflow-y:auto;}
+  .right{right:14px;top:58px;width:280px;max-height:calc(100vh - 150px);overflow-y:auto;}
+  h4{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--water);margin:0 0 8px;display:flex;align-items:center;gap:6px;}
+  h4.sec{border-top:1px solid var(--glass-line);padding-top:12px;margin-top:14px;}
+  .legend{font-size:11px;color:#c3d4e1;line-height:1.95;}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;vertical-align:middle;box-shadow:0 0 0 2px rgba(255,255,255,.12);}
+  .legend .riv{width:16px;height:0;border-top:2px solid #5aa9e6;border-radius:0;box-shadow:none;}
+  .hint{font-size:10.5px;color:#7f94a6;line-height:1.5;margin-top:8px;}
+  .fc{display:flex;align-items:flex-end;gap:3px;height:44px;margin-top:8px;}
+  .fc .b{flex:1;background:var(--water);border-radius:2px 2px 0 0;min-height:2px;opacity:.9;}
+  .fc .b.hi{background:#e0564a;} .fc .b.md{background:#f0a000;}
+  .fcx{display:flex;justify-content:space-between;font-size:9px;color:#6f8498;margin-top:3px;}
+  .fclevel{font-size:12.5px;font-weight:700;margin-top:6px;}
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .kpi{background:rgba(255,255,255,.05);border-radius:10px;padding:8px 9px;}
+  .kpi .n{font-size:17px;font-weight:800;color:#fff;} .kpi .l{font-size:9.5px;color:#8aa0b2;margin-top:2px;}
+  .damlist{list-style:none;margin:6px 0 0;padding:0;}
+  .damlist li{display:flex;align-items:center;gap:9px;font-size:12.5px;color:#d4e2ef;padding:8px 8px;border-radius:9px;cursor:pointer;transition:background .15s;}
+  .damlist li:hover{background:rgba(47,127,214,.14);}
+  .damlist li.sel{background:rgba(47,127,214,.28);}
+  .damlist li .dot{width:9px;height:9px;border-radius:50%;background:#7bd0ff;box-shadow:0 0 6px #2f7fd6;flex:none;}
+  .damlist li .nm{font-weight:600;} .damlist li .meta{font-size:10px;color:#8aa0b2;}
+  .detail{display:none;}
+  .detail .dh{font-size:15px;font-weight:800;color:#fff;}
+  .detail .meta{font-size:11px;color:#9fb3c4;margin-top:3px;line-height:1.5;}
+  .riskbadge{display:inline-block;font-size:11px;font-weight:800;color:#fff;padding:3px 9px;border-radius:12px;margin-top:8px;}
+  .arlist{list-style:none;margin:8px 0 0;padding:0;}
+  .arlist li{display:flex;gap:8px;align-items:flex-start;font-size:11.5px;color:#d4e2ef;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.05);}
+  .arlist li .rank{min-width:18px;height:18px;line-height:18px;text-align:center;border-radius:50%;font-size:9.5px;font-weight:800;color:#fff;flex:none;}
+  .arlist li .dm{font-size:9.5px;color:#8aa0b2;}
+  #helpBtn{position:absolute;left:14px;bottom:14px;z-index:26;width:34px;height:34px;border-radius:50%;border:1px solid var(--glass-line);background:var(--glass);color:#cde0ef;font-size:16px;font-weight:800;cursor:pointer;}
+  #helpPanel{position:absolute;left:14px;bottom:56px;z-index:26;width:360px;max-width:calc(100vw - 28px);max-height:72vh;overflow-y:auto;display:none;background:var(--glass);border:1px solid var(--glass-line);border-radius:14px;backdrop-filter:blur(12px);padding:16px 18px;}
+  #helpPanel .hhead{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#fff;margin-bottom:4px;}
+  #helpPanel .hhead span{font-size:11px;color:#8aa0b2;cursor:pointer;}
+  #helpPanel h5{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--ok);margin:14px 0 4px;}
+  #helpPanel p{font-size:12.5px;line-height:1.55;color:#c3d4e1;} #helpPanel p b{color:#eaf2f8;}
+  .toast{position:absolute;top:56px;left:50%;transform:translateX(-50%);z-index:28;display:none;background:rgba(6,10,14,.96);border:1px solid var(--glass-line);border-radius:10px;padding:9px 16px;font-size:12.5px;color:#eaf2f8;}
+  @media(max-width:880px){ .left,.right{position:static;margin:52px 10px 0;width:auto;max-height:none;} }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<nav class="toolnav">
+  <span class="brand"><i></i>Flood Watch</span>
+  <a href="/">Assistant</a><a href="demo-globe.html">Globe</a><a href="land-scan.html">Detect</a>
+  <a href="city-reach.html">Discover</a><a href="climate.html">Climate</a>
+  <a href="floodwatch.html" class="active">Flood</a><a href="about.html">About</a>
+  <span class="spacer"></span>
+  <form class="search" id="searchForm" autocomplete="off">
+    <input id="place" placeholder="India, a state (Kerala), or a district (Idukki)" value="Kerala" />
+    <button type="submit">Go</button>
+  </form>
+</nav>
+
+<div class="panel left">
+  <h4>Map legend</h4>
+  <div class="legend">
+    <span><i style="background:#7bd0ff"></i>Dam / reservoir</span><br>
+    <span><i class="riv"></i>River / stream</span><br>
+    <span><i style="background:#e0564a"></i>High flood risk</span>&nbsp;
+    <span><i style="background:#f0a000"></i>Med</span>&nbsp;
+    <span><i style="background:#7fb0d0"></i>Low</span>
+  </div>
+  <div class="hint">Search India for its major dams, or a state/district for every dam there. Click any dam, on the map or in the list, for its flood-risk details and the areas around it.</div>
+
+  <div id="fcWrap">
+    <h4 class="sec">Rainfall forecast (WavQWise)</h4>
+    <div class="fc" id="fcBars"></div>
+    <div class="fcx"><span>next 7 days</span><span id="fcTotal">—</span></div>
+    <div class="fclevel" id="fcLevel">—</div>
+  </div>
+
+  <div class="detail panel-detail" id="detail">
+    <h4 class="sec">Selected dam</h4>
+    <div class="dh" id="dName">—</div>
+    <div class="meta" id="dMeta">—</div>
+    <img id="dImg" alt="" style="display:none;width:100%;max-height:140px;object-fit:cover;border-radius:10px;margin-top:8px;" />
+    <div class="meta" id="dHist" style="margin-top:6px;color:#aebfcb;line-height:1.5;"></div>
+    <span class="riskbadge" id="dRisk">—</span>
+    <div style="font-size:10.5px;color:#8aa0b2;margin-top:10px;">Most dangerous areas · 1st, 2nd, 3rd ... (water track shown on map)</div>
+    <ol class="arlist" id="dAreas"></ol>
+  </div>
+</div>
+
+<div class="panel right">
+  <h4 id="siteName">Flood Watch</h4>
+  <div class="kpis">
+    <div class="kpi"><div class="n" id="kDams">—</div><div class="l">Dams shown</div></div>
+    <div class="kpi"><div class="n" id="kMode">—</div><div class="l">Coverage</div></div>
+  </div>
+  <h4 class="sec">All dams <span id="damCount" style="color:#8aa0b2;font-weight:400"></span></h4>
+  <ul class="damlist" id="damlist"><li style="cursor:default;color:#8aa0b2">Search a place to list its dams.</li></ul>
+</div>
+
+<button id="helpBtn" title="How Flood Watch works">?</button>
+<div id="helpPanel">
+  <div class="hhead"><b>How Flood Watch works</b><span id="helpX">close</span></div>
+  <h5>What this is</h5>
+  <p>A dam &amp; flood-risk map for India. Search the whole country for its major dams, or a state/district for every dam there. Click a dam for its flood-risk level and the areas most at risk around it. For planning and learning, not an operational forecast.</p>
+  <h5>Coverage</h5>
+  <p>All-India shows a built-in list of <b>major</b> dams (every dam in the country can't be queried live). A state or district pulls <b>all</b> its dams live from OpenStreetMap, and adds the river network and a rainfall forecast.</p>
+  <h5>Click a dam</h5>
+  <p>Atlas fetches the towns around that dam, works out which sit on lower ground downstream, and ranks the <b>areas most at risk</b> if the dam releases, with how far below and how close each one is. A red ring shows its risk zone.</p>
+  <h5>The 3D map (free)</h5>
+  <p>Hillshaded terrain is Cesium World Terrain + satellite, from the <b>free</b> Cesium ion token (put it in config.js). Google Photoreal (paid) is only used if you add a Google key; never required.</p>
+  <h5>Honest limits</h5>
+  <p>"Which area a dam affects" is a model (downstream = nearby lower ground), not full hydrology. Major-dam coordinates for the India view are indicative. Dams, rivers and places: OpenStreetMap. Elevation and rainfall: Open-Meteo.</p>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const C = window.Cesium;
+
+// ---------- dam speciality / history (shown when a dam is selected) ----------
+const DAM_DESC = {
+ 'Tehri Dam':"India's tallest dam (~260 m), rock-fill on the Bhagirathi; major hydro and storage.",
+ 'Bhakra Dam':"One of India's largest gravity dams; forms the Gobind Sagar reservoir.",
+ 'Pong Dam':"Large earth-fill dam on the Beas; Maharana Pratap Sagar reservoir.",
+ 'Hirakud Dam':"Among the world's longest earthen dams (~26 km) on the Mahanadi; flood control.",
+ 'Sardar Sarovar':"Large concrete gravity dam on the Narmada; irrigation and power.",
+ 'Indira Sagar':"One of India's largest reservoirs by capacity; on the Narmada.",
+ 'Nagarjuna Sagar':"One of the largest masonry dams in the world; on the Krishna.",
+ 'Srisailam Dam':"Large hydroelectric dam on the Krishna in a deep gorge.",
+ 'Idukki Dam':"One of Asia's first arch dams; on the Periyar, Kerala.",
+ 'Mullaperiyar Dam':"Historic 1895 masonry dam; long-running inter-state safety dispute.",
+ 'Mettur Dam':"One of India's oldest large dams (1934); on the Kaveri.",
+ 'Krishna Raja Sagar':"Built 1932 with the Brindavan Gardens; on the Kaveri.",
+ 'Tungabhadra Dam':"Major irrigation and power dam on the Tungabhadra.",
+ 'Almatti Dam':"Main dam of the Upper Krishna Project.",
+ 'Koyna Dam':"Major hydroelectric dam; site of the 1967 reservoir-triggered earthquake.",
+ 'Jayakwadi Dam':"Large earthen dam; Nathsagar reservoir on the Godavari.",
+ 'Ujjani Dam':"Major earthfill dam on the Bhima.",
+ 'Gandhi Sagar':"First of the Chambal Valley dams; hydro and irrigation.",
+ 'Rana Pratap Sagar':"Chambal Valley hydroelectric dam.",
+ 'Rihand Dam':"One of India's largest reservoirs by volume; Govind Ballabh Pant Sagar.",
+ 'Bansagar Dam':"Multi-state irrigation dam on the Sone.",
+ 'Bargi Dam':"One of the first dams completed on the Narmada.",
+ 'Tawa Dam':"Irrigation dam on the Tawa, a Narmada tributary.",
+ 'Ukai Dam':"One of Gujarat's largest reservoirs; on the Tapi.",
+ 'Maithon Dam':"DVC dam with an underground power station; on the Barakar.",
+ 'Panchet Dam':"DVC dam on the Damodar; flood control.",
+ 'Tilaiya Dam':"The first DVC dam; on the Barakar.",
+ 'Farakka Barrage':"Barrage diverting Ganga water to the Hooghly for Kolkata port.",
+ 'Bhavanisagar Dam':"One of India's largest earthen dams; on the Bhavani.",
+ 'Vaigai Dam':"Irrigation dam serving Madurai district; on the Vaigai.",
+ 'Banasura Sagar':"India's largest earthen dam; Wayanad, Kerala.",
+ 'Malampuzha Dam':"Largest reservoir in Kerala, with famous gardens.",
+ 'Parambikulam Dam':"Key dam of the Parambikulam-Aliyar inter-state project.",
+ 'Linganamakki Dam':"Large reservoir on the Sharavathi near Jog Falls.",
+ 'Supa Dam':"Tall dam on the Kali river, Karnataka.",
+ 'Somasila Dam':"Major irrigation dam on the Pennar.",
+ 'Nizam Sagar':"Historic 1923 dam on the Manjira.",
+ 'Baglihar Dam':"Run-of-river hydroelectric project on the Chenab.",
+ 'Salal Dam':"First hydroelectric project on the Chenab.",
+ 'Nathpa Jhakri':"One of India's largest hydro plants (1500 MW); on the Sutlej.",
+ 'Mahi Bajaj Sagar':"One of Rajasthan's largest dams; on the Mahi.",
+ 'Ghataprabha Dam':"Irrigation dam on the Ghataprabha.",
+ 'Tansa Dam':"Old masonry dam supplying water to Mumbai.",
+ 'Mukkombu (Grand Anicut)':"Near the historic Grand Anicut, an ancient Kaveri regulator.",
+ 'Sholayar Dam':"Hydroelectric dam on the Sholayar, part of a cascade.",
+};
+
+// ---------- major Indian dams (indicative locations) for the all-India view ----------
+const INDIA_DAMS = [
+ ['Tehri Dam',30.377,78.480,'Bhagirathi','Uttarakhand'],['Bhakra Dam',31.411,76.433,'Sutlej','Himachal Pradesh'],
+ ['Pong Dam',31.970,76.080,'Beas','Himachal Pradesh'],['Hirakud Dam',21.570,83.872,'Mahanadi','Odisha'],
+ ['Sardar Sarovar',21.830,73.747,'Narmada','Gujarat'],['Indira Sagar',22.283,76.467,'Narmada','Madhya Pradesh'],
+ ['Nagarjuna Sagar',16.575,79.312,'Krishna','Telangana'],['Srisailam Dam',16.087,78.901,'Krishna','Andhra Pradesh'],
+ ['Idukki Dam',9.844,76.977,'Periyar','Kerala'],['Mullaperiyar Dam',9.528,77.145,'Periyar','Kerala'],
+ ['Mettur Dam',11.794,77.800,'Kaveri','Tamil Nadu'],['Krishna Raja Sagar',12.423,76.567,'Kaveri','Karnataka'],
+ ['Tungabhadra Dam',15.265,76.335,'Tungabhadra','Karnataka'],['Almatti Dam',16.329,75.889,'Krishna','Karnataka'],
+ ['Koyna Dam',17.401,73.751,'Koyna','Maharashtra'],['Jayakwadi Dam',19.480,75.374,'Godavari','Maharashtra'],
+ ['Ujjani Dam',18.077,75.119,'Bhima','Maharashtra'],['Gandhi Sagar',24.710,75.540,'Chambal','Madhya Pradesh'],
+ ['Rana Pratap Sagar',24.920,75.580,'Chambal','Rajasthan'],['Rihand Dam',24.201,83.007,'Rihand','Uttar Pradesh'],
+ ['Bansagar Dam',24.190,81.290,'Sone','Madhya Pradesh'],['Bargi Dam',22.950,79.920,'Narmada','Madhya Pradesh'],
+ ['Tawa Dam',22.560,77.980,'Tawa','Madhya Pradesh'],['Ukai Dam',21.251,73.591,'Tapi','Gujarat'],
+ ['Maithon Dam',23.780,86.820,'Barakar','Jharkhand'],['Panchet Dam',23.670,86.750,'Damodar','Jharkhand'],
+ ['Tilaiya Dam',24.310,85.520,'Barakar','Jharkhand'],['Farakka Barrage',24.800,87.920,'Ganga','West Bengal'],
+ ['Bhavanisagar Dam',11.471,77.117,'Bhavani','Tamil Nadu'],['Vaigai Dam',10.056,77.572,'Vaigai','Tamil Nadu'],
+ ['Banasura Sagar',11.680,75.950,'Karamanathodu','Kerala'],['Malampuzha Dam',10.830,76.690,'Malampuzha','Kerala'],
+ ['Parambikulam Dam',10.400,76.780,'Parambikulam','Kerala'],['Linganamakki Dam',14.180,74.840,'Sharavathi','Karnataka'],
+ ['Supa Dam',15.190,74.440,'Kali','Karnataka'],['Somasila Dam',14.480,79.320,'Pennar','Andhra Pradesh'],
+ ['Nizam Sagar',18.167,77.917,'Manjira','Telangana'],['Baglihar Dam',33.150,75.300,'Chenab','Jammu & Kashmir'],
+ ['Salal Dam',33.130,74.810,'Chenab','Jammu & Kashmir'],['Nathpa Jhakri',31.550,77.950,'Sutlej','Himachal Pradesh'],
+ ['Mahi Bajaj Sagar',23.740,74.300,'Mahi','Rajasthan'],['Ghataprabha Dam',16.330,74.630,'Ghataprabha','Karnataka'],
+ ['Tansa Dam',19.630,73.180,'Tansa','Maharashtra'],['Mukkombu (Grand Anicut)',10.850,78.820,'Kaveri','Tamil Nadu'],
+ ['Sholayar Dam',10.310,76.740,'Sholayar','Kerala'],
+].map(d=>({ name:d[0], lat:d[1], lon:d[2], river:d[3], state:d[4], desc:DAM_DESC[d[0]]||'' }));
+
+// ---------- Cesium map (free terrain default) ----------
+const baseLayer=new C.ImageryLayer(new C.UrlTemplateImageryProvider({ url:'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', maximumLevel:19, credit:'Esri' }));
+const viewer=new C.Viewer('map',{ baseLayer, baseLayerPicker:false, geocoder:false, timeline:false, animation:false, homeButton:false, sceneModePicker:false, navigationHelpButton:false, fullscreenButton:false, infoBox:false, selectionIndicator:false });
+viewer.scene.globe.enableLighting=false;
+(async()=>{ const io=window.ATLAS_ION_TOKEN||''; if(!io) return; try{ C.Ion.defaultAccessToken=io; viewer.scene.setTerrain(C.Terrain.fromWorldTerrain()); }catch(e){ console.warn('3D terrain off:', e.message); } })();
+const riverDS=new C.CustomDataSource('rivers'); viewer.dataSources.add(riverDS);
+const ringDS=new C.CustomDataSource('ring'); viewer.dataSources.add(ringDS);
+const trackDS=new C.CustomDataSource('track'); viewer.dataSources.add(trackDS);
+const flowDS=new C.CustomDataSource('flow'); viewer.dataSources.add(flowDS);
+const areaDS=new C.CustomDataSource('areas'); viewer.dataSources.add(areaDS);
+const damDS=new C.CustomDataSource('dams'); viewer.dataSources.add(damDS);
+
+function $(id){ return document.getElementById(id); }
+function toast(m){ const t=$('toast'); t.innerHTML=m; t.style.display='block'; }
+function hideToast(){ $('toast').style.display='none'; }
+function distKm(a,b,c,d){ const R=6371,dLa=(c-a)*Math.PI/180,dLo=(d-b)*Math.PI/180; const s=Math.sin(dLa/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(s)); }
+function riskColor(r){ const s=[[0,[127,176,208]],[0.4,[216,216,74]],[0.7,[240,160,0]],[1,[224,86,74]]];
+  for(let i=0;i<s.length-1;i++){ const[a,ca]=s[i],[b,cb]=s[i+1]; if(r<=b){ const f=(r-a)/(b-a||1); return 'rgb('+Math.round(ca[0]+(cb[0]-ca[0])*f)+','+Math.round(ca[1]+(cb[1]-ca[1])*f)+','+Math.round(ca[2]+(cb[2]-ca[2])*f)+')'; } } return 'rgb(224,86,74)'; }
+async function overpass(q){ try{ const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:q}); return (await r.json()).elements||[]; }catch(e){ return []; } }
+async function elevAt(pts){ for(let s=0;s<pts.length;s+=100){ const ch=pts.slice(s,s+100); const la=ch.map(p=>p.lat.toFixed(5)).join(','),lo=ch.map(p=>p.lon.toFixed(5)).join(',');
+  try{ const ctrl=new AbortController(); const to=setTimeout(()=>ctrl.abort(),9000); const r=await fetch('https://api.open-meteo.com/v1/elevation?latitude='+la+'&longitude='+lo,{signal:ctrl.signal}); clearTimeout(to); const j=await r.json(); (j.elevation||[]).forEach((v,k)=>{ ch[k].elev=v; }); }catch(e){} }
+  pts.forEach(p=>{ if(p.elev==null) p.elev=0; }); }
+
+let REGION=null, bbox=null, dams=[], rivers=[], selected=null, busy=false;
+
+async function fetchDams(){ const bb=bbox.s+','+bbox.w+','+bbox.n+','+bbox.e;
+  const els=await overpass('[out:json][timeout:28];(way["water"="reservoir"]('+bb+');way["landuse"="reservoir"]('+bb+');way["waterway"="dam"]('+bb+');node["waterway"="dam"]('+bb+');relation["water"="reservoir"]('+bb+'););out center 200;');
+  const out=[],seen={}; els.forEach(el=>{ const lo=el.lon||(el.center&&el.center.lon), la=el.lat||(el.center&&el.center.lat); if(!lo||!la) return;
+    const nm=(el.tags&&el.tags.name)||'Reservoir'; const k=Math.round(la*40)+'_'+Math.round(lo*40); if(seen[k])return; seen[k]=1;
+    out.push({ name:nm, lat:la, lon:lo, river:(el.tags&&el.tags.water)||'', state:'' }); });
+  return out;
+}
+async function fetchRivers(){ rivers=[]; const bb=bbox.s+','+bbox.w+','+bbox.n+','+bbox.e;
+  const els=await overpass('[out:json][timeout:25];(way["waterway"~"^(river|stream|canal)$"]('+bb+'););out geom 500;');
+  els.forEach(el=>{ if(el.geometry&&el.geometry.length>1){ const flat=[]; el.geometry.forEach(g=>flat.push(g.lon,g.lat)); rivers.push({ flat, major:(el.tags&&el.tags.waterway)!=='stream' }); } }); }
+function renderRivers(){ riverDS.entities.removeAll(); rivers.forEach(r=>{ riverDS.entities.add({ polyline:{ positions:C.Cartesian3.fromDegreesArray(r.flat), width:r.major?3:1.4, clampToGround:true, material:C.Color.fromCssColorString(r.major?'#5aa9e6':'#4a86c6').withAlpha(r.major?.95:.6) } }); }); }
+
+function renderDams(){ damDS.entities.removeAll();
+  dams.forEach((d,i)=>{ const e=damDS.entities.add({ position:C.Cartesian3.fromDegrees(d.lon,d.lat,0),
+    point:{ pixelSize:12, color:C.Color.fromCssColorString('#7bd0ff'), outlineColor:C.Color.fromCssColorString('#0b3a5c'), outlineWidth:2, disableDepthTestDistance:Number.POSITIVE_INFINITY, heightReference:C.HeightReference.CLAMP_TO_GROUND },
+    label:{ text:d.name, font:'600 12px system-ui', fillColor:C.Color.WHITE, showBackground:true, backgroundColor:C.Color.fromCssColorString('rgba(11,30,46,.9)'), pixelOffset:new C.Cartesian2(0,-16), disableDepthTestDistance:Number.POSITIVE_INFINITY, scaleByDistance:new C.NearFarScalar(2e4,1.0,1.2e6,0.0), heightReference:C.HeightReference.CLAMP_TO_GROUND } });
+    e.kind='dam'; e.ix=i; }); }
+
+function fillDamList(){
+  $('damCount').textContent='('+dams.length+')';
+  $('damlist').innerHTML = dams.length ? dams.map((d,i)=>
+    '<li data-ix="'+i+'"><span class="dot"></span><div><div class="nm">'+d.name+'</div><div class="meta">'+[d.river,d.state].filter(Boolean).join(' · ')+'</div></div></li>').join('')
+    : '<li style="cursor:default;color:#8aa0b2">No dams found here. Try a larger area.</li>';
+}
+
+async function forecast(lat,lon){ $('fcBars').innerHTML=''; $('fcTotal').textContent='…'; $('fcLevel').textContent='';
+  try{ const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&daily=precipitation_sum&forecast_days=7&timezone=auto');
+    const j=await r.json(); const days=(j.daily&&j.daily.precipitation_sum)||[]; const total=days.reduce((a,b)=>a+(b||0),0), mx=Math.max(10,...days);
+    $('fcBars').innerHTML=days.map(v=>{ const h=Math.round((v||0)/mx*100); const cls=v>=50?'hi':v>=20?'md':''; return '<div class="b '+cls+'" style="height:'+Math.max(4,h)+'%" title="'+(v||0).toFixed(0)+' mm"></div>'; }).join('');
+    $('fcTotal').textContent=Math.round(total)+' mm';
+    const lv= total>=200?['HIGH flood-risk week','#e0564a']:total>=80?['Elevated risk','#f0a000']:['Low risk','#49c17a']; $('fcLevel').textContent=lv[0]; $('fcLevel').style.color=lv[1];
+  }catch(e){ $('fcTotal').textContent='n/a'; $('fcLevel').textContent='forecast unavailable'; $('fcLevel').style.color='#8aa0b2'; }
+}
+
+// dam history + photo from Wikipedia (free, keyless, CORS-enabled)
+async function damWiki(name){
+  if(!name || /^reservoir$/i.test(name)) return null;
+  try{ const r=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(name.replace(/\s+/g,'_')));
+    if(!r.ok) return null; const j=await r.json(); if(j.type==='disambiguation') return null;
+    return { extract:j.extract||'', img:(j.thumbnail&&j.thumbnail.source)||(j.originalimage&&j.originalimage.source)||'' };
+  }catch(e){ return null; }
+}
+
+// ---------- click a dam -> fetch surroundings, rank at-risk areas ----------
+async function selectDam(i){
+  selected=i; const d=dams[i];
+  document.querySelectorAll('#damlist li').forEach(li=>li.classList.toggle('sel', +li.dataset.ix===i));
+  $('detail').style.display='block'; $('dName').textContent=d.name;
+  $('dMeta').textContent=[d.river&&('on the '+d.river), d.state].filter(Boolean).join(' · ')||'Reservoir';
+  $('dHist').textContent=d.desc||'Reservoir / dam (from OpenStreetMap).';
+  $('dImg').style.display='none'; $('dImg').src='';
+  damWiki(d.name).then(w=>{ if(!w || selected!==i) return; if(w.extract) $('dHist').textContent=w.extract;
+    if(w.img){ $('dImg').src=w.img; $('dImg').style.display='block'; } });
+  $('dRisk').textContent='assessing…'; $('dRisk').style.background='#44586a'; $('dAreas').innerHTML='';
+  viewer.camera.flyTo({ destination:C.Cartesian3.fromDegrees(d.lon,d.lat, 26000), orientation:{ heading:0, pitch:C.Math.toRadians(-55), roll:0 }, duration:1.2 });
+  // fetch nearby towns + elevations
+  const h=0.22, bb=(d.lat-h)+','+(d.lon-h)+','+(d.lat+h)+','+(d.lon+h);
+  const els=await overpass('[out:json][timeout:25];(node["place"~"town|village|suburb|city"]('+bb+'););out 120;');
+  let towns=els.filter(e=>e.lat&&e.tags&&e.tags.name).map(e=>({ name:e.tags.name, lat:e.lat, lon:e.lon, elev:null }));
+  const damPt={ lat:d.lat, lon:d.lon, elev:null };
+  await elevAt([damPt].concat(towns));
+  const risked=towns.map(t=>({ ...t, dist:distKm(d.lat,d.lon,t.lat,t.lon), drop:damPt.elev-t.elev }))
+    .filter(t=>t.dist<=25 && t.drop>2).map(t=>({ ...t, score:t.drop/(t.dist+2) }))
+    .sort((a,b)=>b.score-a.score).slice(0,8);
+  const maxS=Math.max(1,...risked.map(t=>t.score));
+  // risk zone ring
+  ringDS.entities.removeAll();
+  const lvl = risked.length>=5?['HIGH','#e0564a']:risked.length>=2?['MODERATE','#f0a000']:risked.length>=1?['LOW','#49c17a']:['MINIMAL','#6f8498'];
+  $('dRisk').textContent=lvl[0]+' flood risk'; $('dRisk').style.background=lvl[1];
+  ringDS.entities.add({ position:C.Cartesian3.fromDegrees(d.lon,d.lat), ellipse:{ semiMajorAxis:12000, semiMinorAxis:12000, material:C.Color.fromCssColorString(lvl[1]).withAlpha(0.14), outline:true, outlineColor:C.Color.fromCssColorString(lvl[1]).withAlpha(0.8), outlineWidth:2, heightReference:C.HeightReference.CLAMP_TO_GROUND, classificationType:C.ClassificationType.BOTH } });
+  // water track lines: dam -> each endangered place (arrow shows flow direction, colour = danger)
+  trackDS.entities.removeAll();
+  risked.forEach((t,ri)=>{ const rr=t.score/maxS;
+    trackDS.entities.add({ polyline:{ positions:C.Cartesian3.fromDegreesArray([d.lon,d.lat,t.lon,t.lat]), width: ri<3?10:6, clampToGround:true, classificationType:C.ClassificationType.BOTH,
+      material:new C.PolylineArrowMaterialProperty(C.Color.fromCssColorString(riskColor(rr)).withAlpha(0.92)) } }); });
+  // animated water-flow particles streaming dam -> each endangered area
+  flowDS.entities.removeAll();
+  risked.forEach((t,ri)=>{ const A=C.Cartesian3.fromDegrees(d.lon,d.lat,(d.elev||0)+30), B=C.Cartesian3.fromDegrees(t.lon,t.lat,(t.elev||0)+30);
+    for(let k=0;k<3;k++){ const off=k/3;
+      flowDS.entities.add({ position:new C.CallbackProperty(()=>{ const ph=((Date.now()/1500 + off + ri*0.07)%1); return C.Cartesian3.lerp(A,B,ph,new C.Cartesian3()); }, false),
+        point:{ pixelSize:6, color:C.Color.fromCssColorString('#7bdcff'), outlineColor:C.Color.fromCssColorString('#0a2540'), outlineWidth:1, disableDepthTestDistance:Number.POSITIVE_INFINITY } }); } });
+  // area dots + labels
+  areaDS.entities.removeAll();
+  risked.forEach((t,ri)=>{ const rr=t.score/maxS; areaDS.entities.add({ position:C.Cartesian3.fromDegrees(t.lon,t.lat,0),
+    point:{ pixelSize:9, color:C.Color.fromCssColorString(riskColor(rr)), outlineColor:C.Color.fromCssColorString('#0a0f14'), outlineWidth:2, disableDepthTestDistance:Number.POSITIVE_INFINITY, heightReference:C.HeightReference.CLAMP_TO_GROUND },
+    label:{ text:(ri+1)+'. '+t.name, font:'600 11px system-ui', fillColor:C.Color.WHITE, showBackground:true, backgroundColor:C.Color.fromCssColorString('rgba(8,14,22,.8)'), pixelOffset:new C.Cartesian2(0,-13), disableDepthTestDistance:Number.POSITIVE_INFINITY, heightReference:C.HeightReference.CLAMP_TO_GROUND } }); });
+  $('dAreas').innerHTML = risked.length ? risked.map((t,ri)=>{ const rr=t.score/maxS;
+    return '<li><span class="rank" style="background:'+riskColor(rr)+'">'+(ri+1)+'</span><div><div>'+t.name+'</div><div class="dm">'+Math.round(t.drop)+' m lower · '+t.dist.toFixed(1)+' km downstream</div></div></li>'; }).join('')
+    : '<li style="border:0;color:#8aa0b2">No clearly lower-lying town found within 25 km.</li>';
+}
+
+// ---------- load India / state / district ----------
+async function loadRegion(query){
+  if(!query||busy) return; busy=true; $('place').disabled=true; selected=null;
+  riverDS.entities.removeAll(); ringDS.entities.removeAll(); trackDS.entities.removeAll(); flowDS.entities.removeAll(); areaDS.entities.removeAll(); $('detail').style.display='none';
+  toast('Finding <b>'+query+'</b> in India ...');
+  let geo=null;
+  try{ const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=in&limit=1&q='+encodeURIComponent(query),{headers:{'Accept':'application/json'}}); geo=(await r.json())[0]; }catch(e){}
+  if(!geo){ toast('Could not find "'+query+'" in India.'); busy=false; $('place').disabled=false; return; }
+  const lat=+geo.lat, lon=+geo.lon; REGION={ name:(geo.display_name||query).split(',')[0], lat, lon };
+  const b=geo.boundingbox?geo.boundingbox.map(Number):[lat-.3,lat+.3,lon-.3,lon+.3];
+  const spanLat=b[1]-b[0], spanLon=b[3]-b[2], span=Math.max(spanLat,spanLon);
+  bbox={ w:b[2], s:b[0], e:b[3], n:b[1] };
+  let mode;
+  if(span>9){ // country scale: built-in major dams
+    mode='All-India (major dams)'; dams=INDIA_DAMS.slice();
+    toast('Loading major dams across India ...');
+  } else if(span>2.0){ // state scale: live dams, no heavy rivers
+    mode='State'; toast('Finding every dam in <b>'+REGION.name+'</b> ...'); dams=await fetchDams();
+    INDIA_DAMS.forEach(d=>{ if(d.lon>=bbox.w&&d.lon<=bbox.e&&d.lat>=bbox.s&&d.lat<=bbox.n && !dams.some(x=>distKm(x.lat,x.lon,d.lat,d.lon)<3)) dams.push(d); });
+  } else { // district scale: dams + rivers + forecast
+    mode='District'; toast('Mapping dams and rivers in <b>'+REGION.name+'</b> ...'); dams=await fetchDams();
+    await fetchRivers(); renderRivers();
+  }
+  renderDams(); fillDamList();
+  $('siteName').textContent='Flood Watch - '+REGION.name;
+  $('kDams').textContent=dams.length; $('kMode').textContent=mode.split(' ')[0];
+  if(span<=6){ $('fcWrap').style.display='block'; forecast(lat,lon); } else { $('fcWrap').style.display='none'; }
+  viewer.camera.flyTo({ destination:C.Rectangle.fromDegrees(bbox.w,bbox.s,bbox.e,bbox.n), duration:1.1 });
+  hideToast(); busy=false; $('place').disabled=false;
+}
+
+const handler=new C.ScreenSpaceEventHandler(viewer.scene.canvas);
+handler.setInputAction((click)=>{ const p=viewer.scene.pick(click.position); if(p&&p.id&&p.id.kind==='dam') selectDam(p.id.ix); }, C.ScreenSpaceEventType.LEFT_CLICK);
+$('damlist').addEventListener('click', e=>{ const li=e.target.closest('li'); if(li&&li.dataset.ix!=null) selectDam(+li.dataset.ix); });
+$('searchForm').addEventListener('submit', e=>{ e.preventDefault(); const p=$('place').value.trim(); if(p) loadRegion(p); });
+$('helpBtn').onclick=()=>{ const p=$('helpPanel'); p.style.display=p.style.display==='block'?'none':'block'; };
+$('helpX').onclick=()=>{ $('helpPanel').style.display='none'; };
+
+loadRegion('Kerala');
+
+// ---- Default / Google Photoreal 3D toggle (free Cesium ion asset 2275207; photoreal is auto-on) ----
+(function(){
+  const bar=document.createElement('div'); bar.style.cssText='position:absolute;bottom:14px;left:58px;z-index:40;display:flex;gap:4px;background:rgba(8,12,16,.92);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:4px;backdrop-filter:blur(8px);';
+  bar.innerHTML='<button id="bDef" style="font-size:12px;padding:6px 13px;border:0;border-radius:14px;cursor:pointer;background:#2f7fd6;color:#fff;font-weight:700">Default</button><button id="bPho" style="font-size:12px;padding:6px 13px;border:0;border-radius:14px;cursor:pointer;background:transparent;color:#cfe0ef">Google Photoreal 3D</button>';
+  document.body.appendChild(bar);
+  const dB=bar.querySelector('#bDef'), pB=bar.querySelector('#bPho');
+  function sel(ph){ pB.style.background=ph?'#2f7fd6':'transparent'; pB.style.color=ph?'#fff':'#cfe0ef'; pB.style.fontWeight=ph?'700':'400'; dB.style.background=ph?'transparent':'#2f7fd6'; dB.style.color=ph?'#cfe0ef':'#fff'; dB.style.fontWeight=ph?'400':'700'; }
+  window.__floodSel=sel;
+  dB.onclick=()=>{ if(window.__floodTS) window.__floodTS.show=false; viewer.scene.globe.show=true; sel(false); };
+  pB.onclick=async()=>{ const io=window.ATLAS_ION_TOKEN||''; if(!io){ alert('Add your Cesium ion token to config.js first.'); return; } pB.textContent='Loading...';
+    try{ C.Ion.defaultAccessToken=io; if(!window.__floodTS){ window.__floodTS=await C.Cesium3DTileset.fromIonAssetId(2275207); viewer.scene.primitives.add(window.__floodTS); } window.__floodTS.show=true; viewer.scene.globe.show=false; sel(true); }
+    catch(e){ console.error('Photoreal 2275207 failed:', e); alert('Google Photoreal could not load (ion asset 2275207).\nReason: '+((e&&e.message)||e)+'\n\nMost likely your ion token needs the GEOCODE permission. Staying on default.'); viewer.scene.globe.show=true; sel(false); }
+    pB.textContent='Google Photoreal 3D'; };
+})();
+</script>
+</body>
+</html>

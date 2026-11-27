@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 
-<script src="config.js"></script><meta charset="utf-8" />
+<script src="/atlas-token.js"></script><meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Globe + Weather Demo</title>
 <script>
-  window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/';
+  window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.131.0/Build/Cesium/';
 </script>
-<link href="https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/Cesium.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/cesium@1.131.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.131.0/Build/Cesium/Cesium.js"></script>
 <script src="change-tool.js"></script>
 <script src="assistant-widget.js"></script>
 <style>
@@ -65,7 +65,7 @@
 .toolnav a{font-size:12px;color:#9ab07a;text-decoration:none;padding:6px 11px;border-radius:18px;}
 .toolnav a:hover{color:#fff;} .toolnav a.active{background:#76b900;color:#0a0c08;font-weight:700;}
 </style>
-<nav class="toolnav"><a href="/">Assistant</a><a href="demo-globe.html" class="active">Globe</a><a href="hazards-dashboard.html">Hazards</a><a href="farming-advisory.html">Farming</a><a href="dam-analysis.html">Dams</a><a href="crop-explorer.html">Crops</a><a href="land-scan.html">Detect</a><a href="city-reach.html">Discover</a><a href="climate.html">Climate</a><a href="about.html">About</a></nav>
+<nav class="toolnav"><a href="/">Assistant</a><a href="demo-globe.html" class="active">Globe</a><a href="hazards-dashboard.html">Hazards</a><a href="farming-advisory.html">Farming</a><a href="dam-analysis.html">Dams</a><a href="crop-explorer.html">Crops</a><a href="land-scan.html">Detect</a><a href="city-reach.html">Discover</a><a href="climate.html">Climate</a><a href="floodwatch.html">Flood</a><a href="about.html">About</a></nav>
 
 <div id="globe"></div>
 
@@ -123,16 +123,6 @@
   });
   viewer.scene.globe.enableLighting = false;
 
-  let photoreal = false;
-  (async () => {
-    if (GOOGLE_KEY) {
-      try {
-        C.GoogleMaps.defaultApiKey = GOOGLE_KEY;
-        viewer.scene.primitives.add(await C.createGooglePhotorealistic3DTileset());
-        photoreal = true;
-      } catch (e) { console.warn('3D tiles off:', e.message); }
-    }
-  })();
 
   let marker = null;
 
@@ -264,6 +254,7 @@
   document.querySelectorAll('.chip').forEach((c) => {
     c.onclick = () => { $('q').value = c.textContent; go(c.textContent); };
   });
+  let photoreal = false;
   AtlasAssistant.init({ Cesium: window.Cesium, viewer, side: 'right', realistic: true,
     onRealistic: (on) => { photoreal = on; } });
 </script>

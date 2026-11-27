@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="en">
 <head>
-<script src="config.js"></script>
+<script src="/atlas-token.js"></script>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Atlas - Climate Lens</title>
-<script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/';</script>
-<link href="https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/npm/cesium@1.123.0/Build/Cesium/Cesium.js"></script>
+<script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.131.0/Build/Cesium/';</script>
+<link href="https://cdn.jsdelivr.net/npm/cesium@1.131.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.131.0/Build/Cesium/Cesium.js"></script>
 <style>
   :root{
     --bg:#0c0f14; --ink:#eef3f8; --muted:#8696a6; --line:#222a33;
@@ -124,7 +124,7 @@
     <a href="land-scan.html">Detect</a>
     <a href="city-reach.html">Discover</a>
     <a href="climate.html" class="active">Climate</a>
-    <a href="about.html">About</a>
+    <a href="floodwatch.html">Flood</a><a href="about.html">About</a>
   </nav>
   <div class="spacer"></div>
   <form class="search" id="searchForm">
@@ -222,7 +222,8 @@
   <div class="row"><b>Step 2</b><span>Convert radiance to brightness temperature with the K1 and K2 constants (result in Kelvin).</span></div>
   <div class="row"><b>Step 3</b><span>Estimate surface emissivity from NDVI (how much vegetation is present).</span></div>
   <div class="row"><b>Step 4</b><span>Correct brightness temperature for emissivity, then convert Kelvin to &deg;C.</span></div>
-  <div class="row"><b>What Atlas does</b><span>Atlas runs this full workflow on raw Landsat Collection 2 Level-1 bands (Band 10, red, NIR) from Microsoft Planetary Computer when a clear scene exists (shown as <code>heat: computed</code>). If Level-1 is not reachable, it uses the Level-2 surface-temperature product as a shortcut (<code>ST_B10</code> &times; <code>0.00341802</code> + <code>149.0</code>, then &minus;<code>273.15</code>; shown as <code>measured</code>), and otherwise a transparent estimate (<code>estimated</code>).</span></div>
+  <div class="row"><b>What Atlas does</b><span>Atlas reads the finished Landsat Level-2 surface-temperature product (<code>ST_B10</code>) from Microsoft Planetary Computer, which is open, keyless and uses no AWS (<code>ST_B10</code> &times; <code>0.00341802</code> + <code>149.0</code> for Kelvin, then &minus;<code>273.15</code> for &deg;C; shown as <code>measured</code>). USGS already applies steps 1-4 above, including the atmospheric correction, to make this product, so it is more accurate than a manual single-channel LST. If it is unreachable, Atlas uses a transparent estimate (<code>estimated</code>).</span></div>
+  <div class="row"><b>Why not the raw workflow</b><span>Running steps 1-4 yourself needs raw Landsat 8/9 Level-1 data, which is only hosted on AWS. To keep Atlas AWS-free, it uses the open Level-2 product instead. The code for the raw workflow is kept in <code>geo_lst.py</code> for reference.</span></div>
   <div class="row"><b>Read it right</b><span>Compare clear-sky scenes from the same season. LST is the temperature of the surface, not the air. Landsat thermal is collected at 100 m and delivered at 30 m, so do not read street-level detail into it. The single-channel method skips atmospheric correction, so it is faithful to the classic workflow, not necessarily more accurate than Level-2.</span></div>
 
   <div class="note">All sources are free and keyless. No paid data is used. Measured values come straight from satellite land cover; heat and population are marked when estimated, so nothing is hidden.</div>
@@ -263,15 +264,7 @@ const viewer = new C.Viewer('map', {
   infoBox:false, selectionIndicator:false,
 });
 viewer.scene.globe.enableLighting = false;
-(async () => {
-  const t = window.ATLAS_ION_TOKEN || '';
-  if (!t) return;
-  try {
-    C.Ion.defaultAccessToken = t;
-    viewer.scene.setTerrain(C.Terrain.fromWorldTerrain());
-    viewer.scene.primitives.add(await C.createOsmBuildingsAsync());
-  } catch (e) { console.warn('3D terrain/buildings off:', e.message); }
-})();
+(async()=>{ const io=window.ATLAS_ION_TOKEN||''; if(!io) return; try{ C.Ion.defaultAccessToken=io; viewer.scene.setTerrain(C.Terrain.fromWorldTerrain()); }catch(e){ console.warn('3D terrain off:', e.message); } })();
 const cellsDS = new C.CustomDataSource('cells');
 viewer.dataSources.add(cellsDS);
 
@@ -306,7 +299,7 @@ function paint(){
       polygon: {
         hierarchy: C.Cartesian3.fromDegreesArray(flat),
         material: C.Color.fromCssColorString(col).withAlpha(0.55),
-        classificationType: C.ClassificationType.TERRAIN,
+        classificationType: C.ClassificationType.BOTH,
       },
     });
     ent.cellId = c.id; entById[c.id] = ent;
@@ -415,10 +408,15 @@ function fillPanels(){
   document.getElementById('hSource').textContent = 'Data: ' + (d.source || 'ESA WorldCover, Landsat, Nominatim');
   const HEAT_TAG = {
     computed: '<span class="flag meas">heat: computed (Landsat L1, full workflow)</span>',
-    measured: '<span class="flag meas">heat: measured (Landsat L2)</span>',
+    measured: '<span class="flag meas">heat: measured (Landsat L2, Planetary Computer)</span>',
     estimated: '<span class="flag est">heat: estimated</span>',
   };
   document.getElementById('hFlag').innerHTML = HEAT_TAG[d.heat_method] || HEAT_TAG.estimated;
+  if(d.heat_method === 'estimated' && d.heat_debug){
+    const tag = document.querySelector('#hFlag .flag');
+    if(tag) tag.title = 'Why estimated: ' + d.heat_debug;
+    console.warn('[Climate] heat fell back to estimated. Reason:', d.heat_debug);
+  }
 
   const order = d.legend.map(l=>l.label);
   const colours = {}; d.legend.forEach(l=>colours[l.label]=l.colour);
@@ -431,7 +429,7 @@ function fillPanels(){
     '<span><b style="color:'+colours[lab]+'">'+lab+'</b> <i class="mono">'+(d.distribution[lab]||0)+'</i></span>').join('');
   const HEAT_SRC = {
     computed: 'computed from raw Landsat Level-1 bands (full single-channel LST workflow)',
-    measured: 'Landsat Collection 2 Level-2 surface temperature (measured)',
+    measured: 'Landsat Level-2 surface temperature via Microsoft Planetary Computer, open and keyless (no AWS)',
     estimated: 'estimated from built-up and bare ground',
   };
   const heatSrc = HEAT_SRC[d.heat_method] || HEAT_SRC.estimated;

@@ -31,6 +31,7 @@ read when the fetch succeeds and a clearly-flagged estimate when it does not.
 Population is an estimate. The response marks each driver 'measured' or 'estimated'.
 """
 
+import logging
 import math
 from typing import Optional
 
@@ -71,7 +72,7 @@ LIMITS = [
 
 _HEAT_SRC = {
     "computed": "Landsat Level-1, full single-channel LST (computed)",
-    "measured": "Landsat C2 L2 surface temperature (measured)",
+    "measured": "Landsat L2 surface temperature via Planetary Computer, no AWS (measured)",
     "estimated": "estimated",
 }
 
@@ -232,36 +233,11 @@ def _land_fractions(px):
 
 
 def _try_lst(bbox):
-    """Best-effort Landsat C2 L2 land-surface temperature (deg C) over the bbox.
-    Returns (array, transform, crs) or None. Fully guarded."""
+    """Landsat Level-2 surface-temperature shortcut, via Microsoft Planetary
+    Computer (open data, keyless, no AWS). Delegates to geo_lst.fetch_lst_l2."""
     try:
-        import rasterio
-        from rasterio.warp import transform_bounds
-        from rasterio.windows import from_bounds
-        import requests
-        w, s, e, n = bbox
-        body = {"collections": ["landsat-c2-l2"],
-                "bbox": [w, s, e, n],
-                "query": {"eo:cloud_cover": {"lt": 25}, "platform": {"in": ["landsat-8", "landsat-9"]}},
-                "sortby": [{"field": "properties.eo:cloud_cover", "direction": "asc"}],
-                "limit": 1}
-        r = requests.post("https://earth-search.aws.element84.com/v1/search", json=body, timeout=30)
-        feats = r.json().get("features", [])
-        if not feats:
-            return None
-        assets = feats[0].get("assets", {})
-        st = assets.get("lwir11") or assets.get("ST_B10") or assets.get("st_b10")
-        href = (st or {}).get("href")
-        if not href:
-            return None
-        with rasterio.open(href) as ds:
-            bnds = transform_bounds("EPSG:4326", ds.crs, w, s, e, n)
-            win = from_bounds(*bnds, transform=ds.transform).round_offsets().round_lengths()
-            arr = ds.read(1, window=win, out_shape=(1, 160, 160), boundless=True, fill_value=0).astype("float32")
-            tf = ds.window_transform(win)
-            crs = ds.crs
-        celsius = np.where(arr > 0, arr * 0.00341802 + 149.0 - 273.15, np.nan)
-        return celsius, tf, crs
+        import geo_lst
+        return geo_lst.fetch_lst_l2(bbox)
     except Exception:
         return None
 
@@ -331,26 +307,25 @@ def analyze_climate(place: str = "", lat: float = 0.0, lon: float = 0.0,
     if not cells:
         raise ClimateError("No land data fell inside the area. Try a place name.")
 
-    # 3) Heat. Preference order:
-    #    computed  = full single-channel LST from raw Landsat Level-1 bands (geo_lst)
-    #    measured  = the Landsat Collection 2 Level-2 surface-temperature product
-    #    estimated = a transparent proxy from built-up and low greenery
+    # 3) Heat (no AWS). Preference order:
+    #    measured  = Landsat Collection 2 Level-2 surface-temperature product, read
+    #                from Microsoft Planetary Computer (open data, keyless, no AWS).
+    #                USGS already applies atmospheric correction to produce this, so
+    #                it is more accurate than a manual single-channel LST.
+    #    estimated = a transparent proxy from built-up and low greenery.
+    # (The full raw-band single-channel workflow needs Landsat 8/9 Level-1, which is
+    #  only on AWS; to keep Atlas AWS-free we use the Level-2 product instead.)
     lst = None
     heat_method = "estimated"
     try:
         import geo_lst
-        got = geo_lst.fetch_lst(bbox)
-        if got:
-            lst = got; heat_method = "computed"
-            steps.append("Computed land-surface temperature from raw Landsat Level-1 bands "
-                         "(radiance, brightness temperature, NDVI emissivity, correction).")
-    except Exception:
-        lst = None
-    if lst is None:
-        got = _try_lst(bbox)
+        got = geo_lst.fetch_lst_l2(bbox)
         if got:
             lst = got; heat_method = "measured"
-            steps.append("Read the Landsat Collection 2 Level-2 surface-temperature product for heat.")
+            steps.append("Read the Landsat Level-2 surface-temperature product "
+                         "(Planetary Computer, no AWS) for the heat driver.")
+    except Exception:
+        lst = None
 
     heat_measured = False
     if lst:
@@ -376,6 +351,21 @@ def analyze_climate(place: str = "", lat: float = 0.0, lon: float = 0.0,
             heat_measured = False
     if not heat_measured:
         heat_method = "estimated"
+
+    # Diagnostics: when heat falls back to estimated, say why (both Planetary
+    # Computer paths). No AWS is used.
+    heat_debug = ""
+    if heat_method == "estimated":
+        parts = []
+        try:
+            import geo_lst
+            if getattr(geo_lst, "last_reason_l2", ""):
+                parts.append("Landsat L2 (Planetary Computer): " + geo_lst.last_reason_l2)
+        except Exception:
+            pass
+        heat_debug = " || ".join(parts)[:400]
+        if heat_debug:
+            logging.getLogger(__name__).warning("Climate heat fell back to estimated. %s", heat_debug)
         for c in cells:
             L = c["land"]
             hot = L["built"] * 1.0 + (1 - L["veg"] - L["water"]) * 0.4 - L["water"] * 0.5
@@ -441,7 +431,7 @@ def analyze_climate(place: str = "", lat: float = 0.0, lon: float = 0.0,
         "legend": [{"max": m if m <= 100 else 100, "label": l, "colour": c} for m, l, c in TIERS],
         "whole_area": {"population": tot_pop, "mean_lst": mean_lst, "impervious": mean_imp, "tree": mean_tree},
         "measured": {"land": True, "heat": heat_measured, "population": pop_measured},
-        "heat_method": heat_method,
+        "heat_method": heat_method, "heat_debug": heat_debug,
         "weights": DRIVER_WEIGHTS, "sentence": sentence, "steps": steps, "limits": LIMITS,
         "source": f"Land: ESA WorldCover (CC BY 4.0). Heat: {_HEAT_SRC[heat_method]}. "
                   "Population: estimated. Extent: Nominatim (OpenStreetMap).",
